@@ -545,6 +545,11 @@
             <span id="desktop-date-label" class="text-xs font-medium text-slate-400"></span>
           </div>
           <div class="flex items-center gap-2.5">
+            <button type="button" id="btn-sync-desktop" class="flex items-center gap-1.5 px-3 py-2 rounded-xl glass-inner text-xs font-semibold text-slate-300 hover:text-white hover:border-blue-400/40 transition" title="Sinkronkan Data Sekarang">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="sync-label-desktop">Live</span>
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
             <button type="button" id="btn-theme-desktop" class="flex items-center gap-1.5 px-3 py-2 rounded-xl glass-inner text-xs font-semibold text-slate-300 hover:text-white hover:border-blue-400/40 transition" title="Ganti Mode Gelap / Terang" aria-label="Ganti Mode Gelap atau Terang"></button>
             <div class="relative">
               <button id="btn-notif-desktop" class="relative p-2 rounded-xl glass-inner text-slate-300 hover:text-white hover:border-blue-400/40 transition" aria-label="Notifikasi">
@@ -565,6 +570,9 @@
               <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-10 w-auto max-w-[115px] object-contain shrink-0" onerror="this.style.display='none';" />
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-sync-mobile" class="p-2 rounded-xl glass-inner text-emerald-400" title="Refresh &amp; Sinkron Data" aria-label="Sinkron Data">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              </button>
               <button type="button" id="btn-theme-mobile" class="p-2 rounded-xl glass-inner text-slate-300" title="Ganti Tema" aria-label="Ganti Mode Gelap atau Terang"></button>
               <div class="relative">
                 <button id="btn-notif-mobile" class="relative p-2 rounded-xl glass-inner text-slate-300" aria-label="Notifikasi">
@@ -612,7 +620,7 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
     import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, collection, doc, getDocs, addDoc, updateDoc, deleteDoc, query, where
+      getFirestore, collection, doc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // =========================================================================
@@ -689,11 +697,13 @@
       theme: 'dark',
       activeMenu: 'dashboard',
       selectedProjectId: 'all',
-      projectSubTab: 'list', // 'list' | 'logs'
+      projectSubTab: 'list', // 'list' | 'logs' | 'incomes'
       logProjectId: '',
+      incomeProjectId: '',
       materialProjectId: '',
       materialSearch: '',
       materialCatFilter: 'all',
+      materialPayFilter: 'all',
       attendanceProjectId: '',
       attendanceSaturday: getUpcomingOrCurrentSaturday(),
       attendanceGroupFilter: 'all',
@@ -702,6 +712,8 @@
       payrollSaturday: getUpcomingOrCurrentSaturday(),
       masterTab: 'workers',
       masterSearch: '',
+      lastSyncLabel: '',
+      hasPendingSyncRender: false,
       data: {
         projects: [],
         users: [],
@@ -712,7 +724,8 @@
         attendances: [],
         labor_borongan: [],
         payroll_records: [],
-        site_logs: []
+        site_logs: [],
+        project_incomes: []
       }
     };
 
@@ -738,12 +751,12 @@
         { id: 'pln2', projectId: 'prj1', namaBahan: 'Besi Beton 10mm', kategori: 'Bahan Pokok', satuan: 'Lonjor', qtyRencana: 80 }
       ];
       state.data.material_actuals = [
-        { id: 'act1', projectId: 'prj1', tanggalBeli: tdy, toko: 'TB Sumber Makmur', namaBahan: 'Semen Gresik 40kg', kategori: 'Bahan Pokok', qtyBeli: 95, satuan: 'Sak', hargaSatuan: 58000, totalHarga: 5510000, dicatatOleh: 'Budi Santoso' },
-        { id: 'act2', projectId: 'prj1', tanggalBeli: tdy, toko: 'TB Baja Jaya', namaBahan: 'Besi Beton 10mm', kategori: 'Bahan Pokok', qtyBeli: 85, satuan: 'Lonjor', hargaSatuan: 72000, totalHarga: 6120000, dicatatOleh: 'Agus Pratama' }
+        { id: 'act1', projectId: 'prj1', tanggalBeli: tdy, toko: 'TB Sumber Makmur', namaBahan: 'Semen Gresik 40kg', kategori: 'Bahan Pokok', qtyBeli: 95, satuan: 'Sak', hargaSatuan: 58000, totalHarga: 5510000, statusBayar: 'Tunai', jatuhTempo: '', dicatatOleh: 'Budi Santoso' },
+        { id: 'act2', projectId: 'prj1', tanggalBeli: tdy, toko: 'TB Baja Jaya', namaBahan: 'Besi Beton 10mm', kategori: 'Bahan Pokok', qtyBeli: 85, satuan: 'Lonjor', hargaSatuan: 72000, totalHarga: 6120000, statusBayar: 'Tempo', jatuhTempo: tdy, dicatatOleh: 'Agus Pratama' }
       ];
       state.data.workers = [
-        { id: 'wrk1', nama: 'Pak Slamet', jabatan: 'Kepala Tukang', kelompok: 'Kelompok A - Struktur', tarifHarian: 150000, status: 'Aktif' },
-        { id: 'wrk2', nama: 'Mas Roni', jabatan: 'Kenek', kelompok: 'Kelompok A - Struktur', tarifHarian: 110000, status: 'Aktif' }
+        { id: 'wrk1', nama: 'Pak Slamet', jabatan: 'Kepala Tukang', kelompok: 'Kelompok A - Struktur', tarifHarian: 150000, noHp: '081234567890', status: 'Aktif' },
+        { id: 'wrk2', nama: 'Mas Roni', jabatan: 'Kenek', kelompok: 'Kelompok A - Struktur', tarifHarian: 110000, noHp: '085678901234', status: 'Aktif' }
       ];
       const sampleDays1 = {};
       const sampleDays2 = {};
@@ -762,23 +775,82 @@
         { id: 'log1', projectId: 'prj1', tanggal: tdy, cuaca: 'Cerah', jumlahPekerja: 6, progressFisik: 78, ringkasan: 'Pengecoran sloof & pemasangan bata dinding sisi timur.', kendala: '-', linkFoto: '', dicatatOleh: 'Budi Santoso' },
         { id: 'log2', projectId: 'prj2', tanggal: tdy, cuaca: 'Berawan', jumlahPekerja: 4, progressFisik: 45, ringkasan: 'Galian pondasi footplate dan pembesian kolom.', kendala: 'Menunggu pengiriman pasir tambahan.', linkFoto: '', dicatatOleh: 'Budi Santoso' }
       ];
+      state.data.project_incomes = [
+        { id: 'inc1', projectId: 'prj1', tanggal: '2026-01-15', keterangan: 'DP & Termin 1 (30%)', nominal: 75000000, metode: 'Transfer Bank', dicatatOleh: 'Administrator' },
+        { id: 'inc2', projectId: 'prj2', tanggal: '2026-02-05', keterangan: 'DP Awal Pekerjaan Ruko', nominal: 36000000, metode: 'Transfer Bank', dicatatOleh: 'Administrator' }
+      ];
       state.data.payroll_records = [];
     }
 
     // =========================================================================
-    // 5. DATA LAYER ABSTRACTION (IN-MEMORY VS FIRESTORE)
+    // 5. DATA LAYER ABSTRACTION (IN-MEMORY VS FIRESTORE REAL-TIME)
     // =========================================================================
+    const ALL_COLLECTIONS = [
+      'projects', 'users', 'material_categories', 'material_plans',
+      'material_actuals', 'workers', 'attendances', 'labor_borongan',
+      'payroll_records', 'site_logs', 'project_incomes'
+    ];
+    let syncUnsubscribers = [];
+    let syncRenderTimer = null;
+
+    const updateSyncIndicator = (label) => {
+      state.lastSyncLabel = label;
+      const el = document.getElementById('sync-label-desktop');
+      if (el) el.textContent = label;
+    };
+
+    const scheduleSafeRealtimeRender = () => {
+      if (!state.currentUser) return;
+      clearTimeout(syncRenderTimer);
+      syncRenderTimer = setTimeout(() => {
+        const modalOpen = !document.getElementById('form-modal').classList.contains('hidden');
+        const activeEl = document.activeElement;
+        const pageContainer = document.getElementById('page-container');
+        const isTyping = activeEl && pageContainer && pageContainer.contains(activeEl) && ['INPUT', 'TEXTAREA', 'SELECT'].includes(activeEl.tagName);
+        if (modalOpen || isTyping) {
+          state.hasPendingSyncRender = true;
+          updateNotificationUI();
+          return;
+        }
+        state.hasPendingSyncRender = false;
+        renderCurrentPage();
+      }, 250);
+    };
+
     const dbService = {
       async fetchAll() {
-        if (IS_PREVIEW) return;
-        const cols = [
-          'projects', 'users', 'material_categories', 'material_plans',
-          'material_actuals', 'workers', 'attendances', 'labor_borongan', 'payroll_records', 'site_logs'
-        ];
-        await Promise.all(cols.map(async (colName) => {
+        if (IS_PREVIEW) {
+          updateSyncIndicator('Preview');
+          return;
+        }
+        await Promise.all(ALL_COLLECTIONS.map(async (colName) => {
           const snap = await getDocs(collection(fbDb, colName));
           state.data[colName] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         }));
+        const now = new Date();
+        updateSyncIndicator(`Live ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+      },
+      startRealtimeSync() {
+        this.stopRealtimeSync();
+        if (IS_PREVIEW || !fbDb) {
+          updateSyncIndicator(IS_PREVIEW ? 'Preview' : 'Offline');
+          return;
+        }
+        syncUnsubscribers = ALL_COLLECTIONS.map((colName) =>
+          onSnapshot(collection(fbDb, colName), (snap) => {
+            state.data[colName] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            const now = new Date();
+            updateSyncIndicator(`Live ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`);
+            scheduleSafeRealtimeRender();
+          }, (err) => {
+            console.error(`Sync listener error (${colName}):`, err);
+          })
+        );
+      },
+      stopRealtimeSync() {
+        clearTimeout(syncRenderTimer);
+        syncUnsubscribers.forEach(unsub => { try { unsub(); } catch (_) {} });
+        syncUnsubscribers = [];
       },
       async add(colName, payload) {
         if (IS_PREVIEW) {
@@ -789,7 +861,24 @@
         }
         const ref = await addDoc(collection(fbDb, colName), payload);
         const item = { id: ref.id, ...payload };
-        state.data[colName].push(item);
+        if (!state.data[colName].some(x => x.id === item.id)) {
+          state.data[colName].push(item);
+        }
+        return item;
+      },
+      async setWithId(colName, id, payload) {
+        if (IS_PREVIEW) {
+          const idx = state.data[colName].findIndex(x => x.id === id);
+          const item = { id, ...payload };
+          if (idx > -1) state.data[colName][idx] = item;
+          else state.data[colName].push(item);
+          return item;
+        }
+        await setDoc(doc(fbDb, colName, id), payload);
+        const idx = state.data[colName].findIndex(x => x.id === id);
+        const item = { id, ...payload };
+        if (idx > -1) state.data[colName][idx] = item;
+        else state.data[colName].push(item);
         return item;
       },
       async update(colName, id, payload) {
@@ -929,12 +1018,18 @@
         });
       }
 
+      const totalMasuk = state.data.project_incomes
+        .filter(i => i.projectId === project.id)
+        .reduce((s, i) => s + Number(i.nominal || 0), 0);
       const totalKeluar = totalBahan + totalTenaga;
       const pctBahan = nilaiProyek > 0 ? ((totalBahan / nilaiProyek) * 100) : 0;
       const pctTenaga = nilaiProyek > 0 ? ((totalTenaga / nilaiProyek) * 100) : 0;
       const pctTotal = nilaiProyek > 0 ? ((totalKeluar / nilaiProyek) * 100) : 0;
+      const pctMasuk = nilaiProyek > 0 ? ((totalMasuk / nilaiProyek) * 100) : 0;
       const sisaAnggaran = nilaiProyek - totalKeluar;
-      return { nilaiProyek, totalBahan, totalTenaga, totalKeluar, pctBahan, pctTenaga, pctTotal, sisaAnggaran };
+      const sisaTagihan = nilaiProyek - totalMasuk;
+      const saldoKas = totalMasuk - totalKeluar;
+      return { nilaiProyek, totalBahan, totalTenaga, totalKeluar, totalMasuk, pctBahan, pctTenaga, pctTotal, pctMasuk, sisaAnggaran, sisaTagihan, saldoKas };
     };
 
     // Notification Center Aggregator
@@ -996,6 +1091,23 @@
             projectId: weekAtts[0]?.projectId || ''
           });
         }
+
+        // 4. Nota Tempo Toko Belum Lunas
+        const tdy = todayStr();
+        state.data.material_actuals
+          .filter(a => pids.includes(a.projectId) && a.statusBayar === 'Tempo')
+          .forEach(a => {
+            const isOverdue = Boolean(a.jatuhTempo && a.jatuhTempo <= tdy);
+            const prj = projects.find(p => p.id === a.projectId);
+            items.push({
+              type: isOverdue ? 'danger' : 'warn',
+              title: isOverdue ? `Jatuh Tempo: ${a.toko || a.namaBahan}` : `Nota Tempo: ${a.toko || a.namaBahan}`,
+              desc: `${prj?.namaProyek || '-'} • ${formatIDR(a.totalHarga)}${a.jatuhTempo ? ` • JT ${a.jatuhTempo}` : ''}`,
+              menu: 'materials',
+              projectId: a.projectId,
+              payFilter: 'Tempo'
+            });
+          });
       }
       return items;
     };
@@ -1041,7 +1153,10 @@
             const it = items[Number(btn.dataset.notifIdx)];
             pop.classList.add('hidden');
             if (!it) return;
-            if (it.menu === 'materials' && it.projectId) state.materialProjectId = it.projectId;
+            if (it.menu === 'materials' && it.projectId) {
+              state.materialProjectId = it.projectId;
+              state.materialPayFilter = it.payFilter || 'all';
+            }
             if (it.menu === 'payroll' && it.projectId) state.payrollProjectId = it.projectId;
             if (it.menu === 'dashboard' && it.projectId) state.selectedProjectId = it.projectId;
             state.activeMenu = it.menu;
@@ -1050,6 +1165,39 @@
           });
         });
       });
+    };
+
+    const formatWaPhone = (raw) => {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) return '62' + digits.slice(1);
+      if (digits.startsWith('8')) return '62' + digits;
+      return digits;
+    };
+
+    const openSlipWhatsApp = (row, projName, week) => {
+      const phone = formatWaPhone(row.noHp);
+      const dayLines = week.days.map(d => `${d.label}: ${row.days?.[d.date] ?? 0}`).join(' | ');
+      const statusText = row.payRec?.statusBayar === 'Lunas' ? 'LUNAS' : 'BELUM DIBAYAR';
+      const lines = [
+        `*SLIP GAJI MINGGUAN - PM CENTRAL*`,
+        `Proyek: *${projName}*`,
+        `Periode: ${week.start} s/d ${week.end}`,
+        ``,
+        `Nama: *${row.nama}* (${row.jabatan})`,
+        `Kelompok: ${row.kelompok}`,
+        `Kehadiran: ${dayLines}`,
+        `Total Hari: *${row.totalHari} hari*`,
+        ``,
+        `Upah Pokok (${row.totalHari} x ${formatIDR(row.tarifHarian)}): ${formatIDR(row.upahPokok)}`,
+        `Lembur${row.ketLembur ? ` (${row.ketLembur})` : ''}: +${formatIDR(row.totalLembur)}`,
+        `Kasbon${row.ketKasbon ? ` (${row.ketKasbon})` : ''}: -${formatIDR(row.totalKasbon)}`,
+        `*Diterima Bersih: ${formatIDR(row.gajiBersih)}*`,
+        `Status: *${statusText}*`
+      ];
+      const text = encodeURIComponent(lines.join('\n'));
+      const url = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/?text=${text}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
     };
 
     // CSV Export & Parser Helpers
@@ -1335,6 +1483,24 @@
         }
       });
 
+      // Manual Refresh / Live Sync handlers
+      const handleManualSync = async () => {
+        if (IS_PREVIEW) {
+          renderCurrentPage();
+          showToast('Data preview disegarkan.', 'info');
+          return;
+        }
+        try {
+          await dbService.fetchAll();
+          renderCurrentPage();
+          showToast('Data berhasil disinkronkan dari Firebase.');
+        } catch (err) {
+          showToast('Gagal sinkronisasi: ' + (err.message || 'Koneksi error'), 'error');
+        }
+      };
+      document.getElementById('btn-sync-desktop')?.addEventListener('click', handleManualSync);
+      document.getElementById('btn-sync-mobile')?.addEventListener('click', handleManualSync);
+
       // Notification toggle listeners
       const togglePop = (mode) => {
         const pop = document.getElementById(`notif-popover-${mode}`);
@@ -1360,9 +1526,11 @@
       const firstId = accProjects[0]?.id || '';
       state.selectedProjectId = 'all';
       state.logProjectId = firstId;
+      state.incomeProjectId = firstId;
       state.materialProjectId = firstId;
       state.attendanceProjectId = firstId;
       state.payrollProjectId = firstId;
+      dbService.startRealtimeSync();
 
       document.getElementById('login-view').classList.add('hidden');
       document.getElementById('app-shell').classList.remove('hidden');
@@ -1384,6 +1552,7 @@
     };
 
     const handleLogout = async () => {
+      dbService.stopRealtimeSync();
       if (!IS_PREVIEW && isAdmin() && fbAuth) {
         try { await signOut(fbAuth); } catch (_) {}
       }
@@ -1485,23 +1654,29 @@
       const targetProjects = filterId === 'all' ? projects : projects.filter(p => p.id === filterId);
       const targetIds = targetProjects.map(p => p.id);
 
-      let sumNilai = 0, sumBahan = 0, sumTenaga = 0, sumProgress = 0;
+      let sumNilai = 0, sumBahan = 0, sumTenaga = 0, sumMasuk = 0, sumProgress = 0;
       const projectFinances = targetProjects.map(p => {
         const fin = calcProjectFinance(p);
         sumNilai += fin.nilaiProyek;
         sumBahan += fin.totalBahan;
         sumTenaga += fin.totalTenaga;
+        sumMasuk += fin.totalMasuk;
         sumProgress += Number(p.progressFisik || 0);
         return { project: p, ...fin };
       });
       const sumKeluar = sumBahan + sumTenaga;
+      const sumSaldoKas = sumMasuk - sumKeluar;
+      const sumSisaTagihan = sumNilai - sumMasuk;
+      const pctMasukTotal = sumNilai > 0 ? ((sumMasuk / sumNilai) * 100) : 0;
       const pctKeluarTotal = sumNilai > 0 ? ((sumKeluar / sumNilai) * 100) : 0;
       const pctBahanTotal = sumNilai > 0 ? ((sumBahan / sumNilai) * 100) : 0;
       const pctTenagaTotal = sumNilai > 0 ? ((sumTenaga / sumNilai) * 100) : 0;
       const avgProgress = targetProjects.length > 0 ? (sumProgress / targetProjects.length) : 0;
 
-      // Breakdown Biaya per Kategori Bahan
+      // Breakdown Biaya per Kategori Bahan & Hutang Tempo
       const actuals = state.data.material_actuals.filter(a => targetIds.includes(a.projectId));
+      const tempoActuals = actuals.filter(a => a.statusBayar === 'Tempo');
+      const totalHutangTempo = tempoActuals.reduce((s, a) => s + Number(a.totalHarga || 0), 0);
       const catTotals = {};
       actuals.forEach(a => {
         const cat = a.kategori || 'Umum';
@@ -1562,6 +1737,17 @@
           by: b.dicatatOleh || '-'
         });
       });
+      state.data.project_incomes.filter(i => targetIds.includes(i.projectId)).forEach(i => {
+        const prj = projects.find(p => p.id === i.projectId);
+        activities.push({
+          date: i.tanggal || '',
+          badge: 'Kas Masuk',
+          badgeClass: 'bg-sky-500/20 text-sky-300',
+          title: i.keterangan,
+          sub: `${prj?.namaProyek || '-'} • ${i.metode || 'Transfer'} • ${formatIDR(i.nominal)}`,
+          by: i.dicatatOleh || '-'
+        });
+      });
       activities.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const recentActs = activities.slice(0, 6);
 
@@ -1600,6 +1786,30 @@
               <p class="text-base sm:text-xl font-extrabold text-sky-400 tabular-nums truncate">${formatIDR(sumTenaga)}</p>
               <p class="text-[11px] text-slate-400 mt-1">${pctTenagaTotal.toFixed(1)}% dari Nilai Proyek</p>
             </div>
+          </div>
+
+          <!-- Cashflow Termin Klien & Hutang Nota Tempo -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1">Kas Masuk (Termin Klien)</p>
+              <p class="text-sm sm:text-lg font-extrabold text-sky-300 tabular-nums truncate">${formatIDR(sumMasuk)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${pctMasukTotal.toFixed(1)}% dari Kontrak</p>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1">Saldo Kas Proyek (Masuk - Keluar)</p>
+              <p class="text-sm sm:text-lg font-extrabold tabular-nums truncate ${sumSaldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(sumSaldoKas)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${sumSaldoKas < 0 ? 'Defisit kas berjalan' : 'Kas tersedia'}</p>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1">Sisa Tagihan Klien</p>
+              <p class="text-sm sm:text-lg font-extrabold text-white tabular-nums truncate">${formatIDR(sumSisaTagihan)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Belum ditagih/masuk</p>
+            </div>
+            <button type="button" id="btn-dash-tempo" class="glass-card rounded-2xl p-4 text-left hover:border-amber-400/50 transition">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1">Hutang Toko (Nota Tempo)</p>
+              <p class="text-sm sm:text-lg font-extrabold tabular-nums truncate ${totalHutangTempo > 0 ? 'text-amber-400' : 'text-emerald-400'}">${formatIDR(totalHutangTempo)}</p>
+              <p class="text-[11px] text-sky-400 mt-0.5">${tempoActuals.length} nota belum lunas &rarr;</p>
+            </button>
           </div>
 
           <!-- Visual Gauges & Category Breakdown -->
@@ -1668,6 +1878,8 @@
                       <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
                         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Bahan: <b class="tabular-nums">${formatIDR(pf.totalBahan)}</b> (${pf.pctBahan.toFixed(1)}%)</span>
                         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Tenaga: <b class="tabular-nums">${formatIDR(pf.totalTenaga)}</b> (${pf.pctTenaga.toFixed(1)}%)</span>
+                        <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Kas Masuk: <b class="tabular-nums text-sky-300">${formatIDR(pf.totalMasuk)}</b></span>
+                        <span class="flex items-center gap-1.5">Saldo Kas: <b class="tabular-nums ${pf.saldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(pf.saldoKas)}</b></span>
                       </div>
                     </div>
 
@@ -1803,6 +2015,13 @@
         renderNavigation();
         renderCurrentPage();
       });
+      document.getElementById('btn-dash-tempo')?.addEventListener('click', () => {
+        if (filterId !== 'all') state.materialProjectId = filterId;
+        state.materialPayFilter = 'Tempo';
+        state.activeMenu = 'materials';
+        renderNavigation();
+        renderCurrentPage();
+      });
     };
 
     // =========================================================================
@@ -1810,25 +2029,31 @@
     // =========================================================================
     const renderProjects = (container) => {
       const projects = getAccessibleProjects();
-      const subTab = state.projectSubTab;
+      const canSeeIncomes = !isAsisten();
+      const subTab = (!canSeeIncomes && state.projectSubTab === 'incomes') ? 'list' : state.projectSubTab;
       if (!state.logProjectId && projects.length > 0) state.logProjectId = projects[0].id;
+      if (!state.incomeProjectId && projects.length > 0) state.incomeProjectId = projects[0].id;
 
       container.innerHTML = `
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
           <div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Proyek &amp; Laporan Harian</h2>
-            <p class="text-xs sm:text-sm text-slate-400">Kelola kontrak proyek, progres fisik %, dan laporan harian lapangan.</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Proyek, Kas Masuk &amp; Harian</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Kelola kontrak proyek, termin pembayaran klien, progres fisik &amp; laporan harian.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex p-1 bg-slate-900/90 border border-slate-700/60 rounded-xl">
-              <button id="ptab-list" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'list' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Daftar Proyek</button>
-              <button id="ptab-logs" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'logs' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Laporan Harian</button>
+              <button id="ptab-list" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'list' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Proyek</button>
+              <button id="ptab-logs" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'logs' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Laporan</button>
+              ${canSeeIncomes ? `<button id="ptab-incomes" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'incomes' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Kas Masuk</button>` : ''}
             </div>
             ${subTab === 'list' && isAdmin() ? `
               <button id="btn-add-project" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Tambah Proyek</button>
             ` : ''}
             ${subTab === 'logs' && state.logProjectId ? `
               <button id="btn-add-log" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Catat Laporan Harian</button>
+            ` : ''}
+            ${subTab === 'incomes' && isAdmin() && state.incomeProjectId ? `
+              <button id="btn-add-income" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Catat Termin / Kas Masuk</button>
             ` : ''}
           </div>
         </div>
@@ -1838,8 +2063,10 @@
 
       document.getElementById('ptab-list').onclick = () => { state.projectSubTab = 'list'; renderProjects(container); };
       document.getElementById('ptab-logs').onclick = () => { state.projectSubTab = 'logs'; renderProjects(container); };
+      document.getElementById('ptab-incomes')?.addEventListener('click', () => { state.projectSubTab = 'incomes'; renderProjects(container); });
       document.getElementById('btn-add-project')?.addEventListener('click', () => openProjectModal());
       document.getElementById('btn-add-log')?.addEventListener('click', () => openSiteLogModal(state.logProjectId));
+      document.getElementById('btn-add-income')?.addEventListener('click', () => openIncomeModal(state.incomeProjectId));
 
       const subEl = document.getElementById('projects-sub-content');
 
@@ -1886,10 +2113,11 @@
                     </div>
 
                     <!-- Quick Jump Shortcuts -->
-                    <div class="grid grid-cols-3 gap-1.5">
+                    <div class="grid ${canSeeIncomes ? 'grid-cols-4' : 'grid-cols-3'} gap-1.5">
                       <button data-jump-mat="${p.id}" class="py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25 transition">Bahan</button>
                       <button data-jump-att="${p.id}" class="py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 hover:bg-sky-500/25 transition">Tenaga</button>
                       <button data-jump-log="${p.id}" class="py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 transition">Laporan</button>
+                      ${canSeeIncomes ? `<button data-jump-inc="${p.id}" class="py-1.5 rounded-lg text-[11px] font-semibold bg-blue-500/15 text-sky-300 hover:bg-blue-500/25 transition">Kas</button>` : ''}
                     </div>
                   </div>
                   ${isAdmin() ? `
@@ -1907,6 +2135,7 @@
         subEl.querySelectorAll('[data-jump-mat]').forEach(b => b.onclick = () => { state.materialProjectId = b.dataset.jumpMat; state.activeMenu = 'materials'; renderNavigation(); renderCurrentPage(); });
         subEl.querySelectorAll('[data-jump-att]').forEach(b => b.onclick = () => { state.attendanceProjectId = b.dataset.jumpAtt; state.activeMenu = 'attendance'; renderNavigation(); renderCurrentPage(); });
         subEl.querySelectorAll('[data-jump-log]').forEach(b => b.onclick = () => { state.logProjectId = b.dataset.jumpLog; state.projectSubTab = 'logs'; renderProjects(container); });
+        subEl.querySelectorAll('[data-jump-inc]').forEach(b => b.onclick = () => { state.incomeProjectId = b.dataset.jumpInc; state.projectSubTab = 'incomes'; renderProjects(container); });
 
         if (isAdmin()) {
           subEl.querySelectorAll('[data-edit-prj]').forEach(btn => {
@@ -1922,6 +2151,129 @@
               showToast('Proyek dihapus.');
               renderProjects(container);
             });
+          });
+        }
+      } else if (subTab === 'incomes' && canSeeIncomes) {
+        const pid = state.incomeProjectId;
+        const proj = projects.find(p => p.id === pid);
+        const fin = proj ? calcProjectFinance(proj) : { nilaiProyek: 0, totalMasuk: 0, sisaTagihan: 0, saldoKas: 0 };
+        const incomes = state.data.project_incomes
+          .filter(i => i.projectId === pid)
+          .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
+
+        subEl.innerHTML = `
+          <div class="glass-card rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs text-slate-300">Pilih proyek untuk memantau termin pembayaran klien &amp; saldo kas proyek:</div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="inc-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold">
+                ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
+              </select>
+              ${pid && incomes.length > 0 ? `<button id="btn-exp-inc-csv" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold">Export CSV</button>` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] text-slate-400">Nilai Kontrak</p>
+              <p class="text-sm sm:text-base font-extrabold text-white tabular-nums">${formatIDR(fin.nilaiProyek)}</p>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] text-slate-400">Total Termin Masuk</p>
+              <p class="text-sm sm:text-base font-extrabold text-sky-300 tabular-nums">${formatIDR(fin.totalMasuk)}</p>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] text-slate-400">Sisa Tagihan Klien</p>
+              <p class="text-sm sm:text-base font-extrabold text-amber-300 tabular-nums">${formatIDR(fin.sisaTagihan)}</p>
+            </div>
+            <div class="glass-card rounded-2xl p-4">
+              <p class="text-[11px] text-slate-400">Saldo Kas (Masuk - Keluar)</p>
+              <p class="text-sm sm:text-base font-extrabold tabular-nums ${fin.saldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(fin.saldoKas)}</p>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Riwayat Termin / Kas Masuk Klien</h3>
+              <span class="text-xs font-bold text-sky-300">${incomes.length} Transaksi</span>
+            </div>
+            ${incomes.length === 0 ? `<div class="p-8 text-center text-sm text-slate-400">Belum ada catatan pembayaran termin untuk proyek ini.</div>` : `
+              <div class="md:hidden p-3.5 space-y-2.5">
+                ${incomes.map(i => `
+                  <div class="glass-inner rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="font-bold text-sm text-white">${escapeHtml(i.keterangan)}</div>
+                      <span class="font-extrabold text-sm text-sky-300 tabular-nums shrink-0">${formatIDR(i.nominal)}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                      <span>${escapeHtml(i.tanggal)} &bull; ${escapeHtml(i.metode || 'Transfer')}</span>
+                      ${isAdmin() ? `
+                        <div class="flex gap-3">
+                          <button data-edit-inc="${i.id}" class="text-sky-400 font-semibold">Edit</button>
+                          <button data-del-inc="${i.id}" class="text-rose-400 font-semibold">Hapus</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-900/70 text-[11px] font-bold text-slate-400 uppercase">
+                      <th class="px-4 py-3">Tanggal</th>
+                      <th class="px-4 py-3">Keterangan / Termin</th>
+                      <th class="px-4 py-3">Metode</th>
+                      <th class="px-4 py-3 text-right">Nominal (Rp)</th>
+                      <th class="px-4 py-3">Dicatat Oleh</th>
+                      ${isAdmin() ? '<th class="px-4 py-3 text-right">Aksi</th>' : ''}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/80 text-sm">
+                    ${incomes.map(i => `
+                      <tr class="hover:bg-slate-800/40">
+                        <td class="px-4 py-3 whitespace-nowrap text-slate-300">${escapeHtml(i.tanggal)}</td>
+                        <td class="px-4 py-3 font-bold text-white">${escapeHtml(i.keterangan)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-300">${escapeHtml(i.metode || 'Transfer')}</td>
+                        <td class="px-4 py-3 text-right font-extrabold text-sky-300 tabular-nums">${formatIDR(i.nominal)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-400">${escapeHtml(i.dicatatOleh || '-')}</td>
+                        ${isAdmin() ? `
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button data-edit-inc="${i.id}" class="text-xs font-semibold text-sky-400 hover:underline mr-2">Edit</button>
+                            <button data-del-inc="${i.id}" class="text-xs font-semibold text-rose-400 hover:underline">Hapus</button>
+                          </td>
+                        ` : ''}
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        `;
+
+        document.getElementById('inc-project-select')?.addEventListener('change', (e) => {
+          state.incomeProjectId = e.target.value;
+          renderProjects(container);
+        });
+        document.getElementById('btn-exp-inc-csv')?.addEventListener('click', () => {
+          const pName = (proj?.namaProyek || 'proyek').replace(/\s+/g, '_');
+          downloadCSV(`Kas_Masuk_${pName}.csv`, ['Tanggal', 'Keterangan', 'Metode', 'Nominal', 'Dicatat Oleh'], incomes.map(i => [i.tanggal, i.keterangan, i.metode || '', i.nominal, i.dicatatOleh || '']));
+          showToast('Export Kas Masuk selesai.');
+        });
+        if (isAdmin()) {
+          subEl.querySelectorAll('[data-edit-inc]').forEach(b => {
+            b.onclick = () => {
+              const inc = state.data.project_incomes.find(x => x.id === b.dataset.editInc);
+              if (inc) openIncomeModal(pid, inc);
+            };
+          });
+          subEl.querySelectorAll('[data-del-inc]').forEach(b => {
+            b.onclick = async () => {
+              if (!(await showConfirm('Hapus Kas Masuk', 'Yakin ingin menghapus catatan pembayaran klien ini?'))) return;
+              await dbService.remove('project_incomes', b.dataset.delInc);
+              showToast('Catatan kas masuk dihapus.');
+              renderProjects(container);
+            };
           });
         }
       } else {
@@ -1988,6 +2340,60 @@
           });
         }
       }
+    };
+
+    const openIncomeModal = (projectId, existing = null) => {
+      openModal(existing ? 'Edit Termin / Kas Masuk' : 'Catat Termin / Kas Masuk Klien', `
+        <form id="modal-inc-form" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Terima</label>
+              <input type="date" id="inc-tgl" required value="${escapeHtml(existing?.tanggal || todayStr())}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Metode Pembayaran</label>
+              <select id="inc-metode" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm">
+                <option value="Transfer Bank" ${existing?.metode === 'Transfer Bank' || !existing ? 'selected' : ''}>Transfer Bank</option>
+                <option value="Tunai" ${existing?.metode === 'Tunai' ? 'selected' : ''}>Tunai</option>
+                <option value="Giro / Cek" ${existing?.metode === 'Giro / Cek' ? 'selected' : ''}>Giro / Cek</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Keterangan / Termin</label>
+            <input type="text" id="inc-ket" required value="${escapeHtml(existing?.keterangan || '')}" placeholder="Contoh: Termin 2 - Progress 50%" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nominal Masuk (Rp)</label>
+            <input type="number" min="1000" step="50000" id="inc-nom" required value="${existing?.nominal || ''}" placeholder="50000000" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-inc" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
+            <button type="submit" class="btn-amber px-5 py-2 rounded-xl text-sm">Simpan</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancel-inc').onclick = closeModal;
+      document.getElementById('modal-inc-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const payload = {
+          projectId,
+          tanggal: document.getElementById('inc-tgl').value,
+          metode: document.getElementById('inc-metode').value,
+          keterangan: document.getElementById('inc-ket').value.trim(),
+          nominal: Number(document.getElementById('inc-nom').value) || 0,
+          dicatatOleh: state.currentUser.nama
+        };
+        if (existing) {
+          await dbService.update('project_incomes', existing.id, payload);
+          showToast('Catatan kas masuk diperbarui.');
+        } else {
+          await dbService.add('project_incomes', payload);
+          showToast('Kas masuk berhasil dicatat.');
+        }
+        closeModal();
+        renderCurrentPage();
+      };
     };
 
     const openProjectModal = (existing = null) => {
@@ -2165,15 +2571,24 @@
 
       const kw = state.materialSearch.trim().toLowerCase();
       const catF = state.materialCatFilter;
-      const matchFilter = (item) => {
-        const hitText = !kw || (item.namaBahan || '').toLowerCase().includes(kw) || (item.toko || '').toLowerCase().includes(kw);
+      const payF = state.materialPayFilter;
+      const matchPlanFilter = (item) => {
+        const hitText = !kw || (item.namaBahan || '').toLowerCase().includes(kw);
         const hitCat = catF === 'all' || (item.kategori || 'Umum') === catF;
         return hitText && hitCat;
       };
+      const matchActualFilter = (item) => {
+        const hitText = !kw || (item.namaBahan || '').toLowerCase().includes(kw) || (item.toko || '').toLowerCase().includes(kw);
+        const hitCat = catF === 'all' || (item.kategori || 'Umum') === catF;
+        const status = item.statusBayar || 'Tunai';
+        const hitPay = payF === 'all' || status === payF;
+        return hitText && hitCat && hitPay;
+      };
 
-      const plans = allPlans.filter(matchFilter);
-      const actuals = allActuals.filter(matchFilter);
+      const plans = allPlans.filter(matchPlanFilter);
+      const actuals = allActuals.filter(matchActualFilter);
       const totalRupiahAktual = actuals.reduce((s, a) => s + Number(a.totalHarga || 0), 0);
+      const totalHutangTempo = allActuals.filter(a => a.statusBayar === 'Tempo').reduce((s, a) => s + Number(a.totalHarga || 0), 0);
       const canManagePlan = isAdmin() || isPelaksana();
 
       // Category Spending Summary Pills
@@ -2216,13 +2631,19 @@
         ` : ''}
 
         ${pid ? `
-          <!-- Search, Category Filter & Spending Pills -->
+          <!-- Search, Category Filter, Payment Status Filter & Spending Pills -->
           <div class="glass-card rounded-2xl p-3.5 mb-5 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <input type="search" id="mat-search-input" value="${escapeHtml(state.materialSearch)}" placeholder="Cari nama bahan atau toko..." class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
               <select id="mat-cat-filter" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm">
                 <option value="all" ${catF === 'all' ? 'selected' : ''}>Semua Kategori</option>
                 ${state.data.material_categories.map(c => `<option value="${escapeHtml(c.nama)}" ${catF === c.nama ? 'selected' : ''}>${escapeHtml(c.nama)}</option>`).join('')}
+              </select>
+              <select id="mat-pay-filter" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm">
+                <option value="all" ${payF === 'all' ? 'selected' : ''}>Semua Pembayaran</option>
+                <option value="Tempo" ${payF === 'Tempo' ? 'selected' : ''}>Tempo (Belum Lunas)</option>
+                <option value="Tunai" ${payF === 'Tunai' ? 'selected' : ''}>Tunai</option>
+                <option value="Lunas" ${payF === 'Lunas' ? 'selected' : ''}>Lunas (Ex-Tempo)</option>
               </select>
             </div>
             ${Object.keys(catSpend).length > 0 ? `
@@ -2358,37 +2779,51 @@
         <div class="glass-card rounded-2xl overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-700/60 flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-white">Riwayat Belanja Bahan Aktual</h3>
-            <span class="text-xs font-extrabold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 rounded-full tabular-nums">Total: ${formatIDR(totalRupiahAktual)}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              ${totalHutangTempo > 0 ? `<span class="text-xs font-extrabold text-amber-300 bg-amber-500/20 border border-amber-400/30 px-3 py-1 rounded-full tabular-nums">Hutang Tempo: ${formatIDR(totalHutangTempo)}</span>` : ''}
+              <span class="text-xs font-extrabold text-emerald-300 bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 rounded-full tabular-nums">Total: ${formatIDR(totalRupiahAktual)}</span>
+            </div>
           </div>
           ${actuals.length === 0 ? `
             <div class="p-8 text-center text-sm text-slate-400">Belum ada catatan belanja aktual.</div>
           ` : `
             <!-- Mobile Cards -->
             <div class="md:hidden p-3.5 space-y-2.5">
-              ${actuals.map(a => `
-                <div class="glass-inner rounded-xl p-3.5 space-y-2">
-                  <div class="flex items-start justify-between gap-2">
-                    <div>
-                      <div class="font-bold text-sm text-white">${escapeHtml(a.namaBahan)}</div>
-                      <div class="text-[11px] text-slate-400">${escapeHtml(a.tanggalBeli)} &bull; ${escapeHtml(a.toko || '-')}</div>
-                    </div>
-                    <span class="text-sm font-extrabold text-emerald-400 tabular-nums shrink-0">${formatIDR(a.totalHarga)}</span>
-                  </div>
-                  <div class="flex items-center justify-between text-xs text-slate-300">
-                    <span>${a.qtyBeli} ${escapeHtml(a.satuan || '')} &times; ${formatIDR(a.hargaSatuan)}</span>
-                    <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
-                  </div>
-                  <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
-                    <span>Oleh: ${escapeHtml(a.dicatatOleh || '-')}</span>
-                    ${canManagePlan ? `
-                      <div class="flex gap-3">
-                        <button data-edit-act="${a.id}" class="text-sky-400 font-semibold">Edit</button>
-                        <button data-del-act="${a.id}" class="text-rose-400 font-semibold">Hapus</button>
+              ${actuals.map(a => {
+                const st = a.statusBayar || 'Tunai';
+                const isOverdue = st === 'Tempo' && a.jatuhTempo && a.jatuhTempo <= todayStr();
+                const stBadge = st === 'Tempo'
+                  ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold ${isOverdue ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">Tempo${a.jatuhTempo ? ` • JT ${escapeHtml(a.jatuhTempo)}` : ''}</span>`
+                  : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300">${escapeHtml(st)}</span>`;
+                return `
+                  <div class="glass-inner rounded-xl p-3.5 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div>
+                        <div class="font-bold text-sm text-white">${escapeHtml(a.namaBahan)}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(a.tanggalBeli)} &bull; ${escapeHtml(a.toko || '-')}</div>
                       </div>
-                    ` : ''}
+                      <span class="text-sm font-extrabold text-emerald-400 tabular-nums shrink-0">${formatIDR(a.totalHarga)}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-300">
+                      <span>${a.qtyBeli} ${escapeHtml(a.satuan || '')} &times; ${formatIDR(a.hargaSatuan)}</span>
+                      <div class="flex items-center gap-1.5">
+                        ${stBadge}
+                        <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+                      <span>Oleh: ${escapeHtml(a.dicatatOleh || '-')}</span>
+                      ${canManagePlan ? `
+                        <div class="flex gap-3">
+                          ${st === 'Tempo' ? `<button data-lunasi-act="${a.id}" class="text-emerald-400 font-bold">Lunasi</button>` : ''}
+                          <button data-edit-act="${a.id}" class="text-sky-400 font-semibold">Edit</button>
+                          <button data-del-act="${a.id}" class="text-rose-400 font-semibold">Hapus</button>
+                        </div>
+                      ` : ''}
+                    </div>
                   </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
             <!-- Desktop Table -->
             <div class="hidden md:block overflow-x-auto">
@@ -2398,35 +2833,46 @@
                     <th class="px-4 py-3">Tanggal &amp; Toko</th>
                     <th class="px-4 py-3">Nama Bahan &amp; Kategori</th>
                     <th class="px-4 py-3 text-right">Qty &amp; Satuan</th>
-                    <th class="px-4 py-3 text-right">Harga Satuan</th>
                     <th class="px-4 py-3 text-right">Total</th>
+                    <th class="px-4 py-3 text-center">Pembayaran</th>
                     <th class="px-4 py-3">Dicatat</th>
                     ${canManagePlan ? '<th class="px-4 py-3 text-right">Aksi</th>' : ''}
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/80 text-sm">
-                  ${actuals.map(a => `
-                    <tr class="hover:bg-slate-800/40">
-                      <td class="px-4 py-3 whitespace-nowrap">
-                        <div class="text-xs font-bold text-white">${escapeHtml(a.tanggalBeli)}</div>
-                        <div class="text-[11px] text-slate-400">${escapeHtml(a.toko || a.keterangan || '-')}</div>
-                      </td>
-                      <td class="px-4 py-3">
-                        <div class="font-bold text-white">${escapeHtml(a.namaBahan)}</div>
-                        <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
-                      </td>
-                      <td class="px-4 py-3 text-right font-semibold text-sky-300 whitespace-nowrap tabular-nums">${a.qtyBeli} ${escapeHtml(a.satuan || '')}</td>
-                      <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums">${formatIDR(a.hargaSatuan)}</td>
-                      <td class="px-4 py-3 text-right font-bold text-emerald-400 whitespace-nowrap tabular-nums">${formatIDR(a.totalHarga)}</td>
-                      <td class="px-4 py-3 text-xs text-slate-400">${escapeHtml(a.dicatatOleh || '-')}</td>
-                      ${canManagePlan ? `
-                        <td class="px-4 py-3 text-right whitespace-nowrap">
-                          <button data-edit-act="${a.id}" class="text-xs font-semibold text-sky-400 hover:underline mr-2">Edit</button>
-                          <button data-del-act="${a.id}" class="text-xs font-semibold text-rose-400 hover:underline">Hapus</button>
+                  ${actuals.map(a => {
+                    const st = a.statusBayar || 'Tunai';
+                    const isOverdue = st === 'Tempo' && a.jatuhTempo && a.jatuhTempo <= todayStr();
+                    const stBadge = st === 'Tempo'
+                      ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${isOverdue ? 'bg-rose-500/20 text-rose-300' : 'bg-amber-500/20 text-amber-300'}">Tempo</span>${a.jatuhTempo ? `<div class="text-[10px] ${isOverdue ? 'text-rose-300 font-bold' : 'text-slate-400'} mt-0.5">JT: ${escapeHtml(a.jatuhTempo)}</div>` : ''}`
+                      : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300">${escapeHtml(st)}</span>`;
+                    return `
+                      <tr class="hover:bg-slate-800/40">
+                        <td class="px-4 py-3 whitespace-nowrap">
+                          <div class="text-xs font-bold text-white">${escapeHtml(a.tanggalBeli)}</div>
+                          <div class="text-[11px] text-slate-400">${escapeHtml(a.toko || a.keterangan || '-')}</div>
                         </td>
-                      ` : ''}
-                    </tr>
-                  `).join('')}
+                        <td class="px-4 py-3">
+                          <div class="font-bold text-white">${escapeHtml(a.namaBahan)}</div>
+                          <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
+                        </td>
+                        <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums">
+                          <div class="font-semibold text-sky-300">${a.qtyBeli} ${escapeHtml(a.satuan || '')}</div>
+                          <div class="text-[10px] text-slate-400">@ ${formatIDR(a.hargaSatuan)}</div>
+                        </td>
+                        <td class="px-4 py-3 text-right font-bold text-emerald-400 whitespace-nowrap tabular-nums">${formatIDR(a.totalHarga)}</td>
+                        <td class="px-4 py-3 text-center whitespace-nowrap">${stBadge}</td>
+                        <td class="px-4 py-3 text-xs text-slate-400">${escapeHtml(a.dicatatOleh || '-')}</td>
+                        ${canManagePlan ? `
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            ${st === 'Tempo' ? `<button data-lunasi-act="${a.id}" class="text-xs font-bold text-emerald-400 hover:underline mr-2">Lunasi</button>` : ''}
+                            <button data-edit-act="${a.id}" class="text-xs font-semibold text-sky-400 hover:underline mr-2">Edit</button>
+                            <button data-del-act="${a.id}" class="text-xs font-semibold text-rose-400 hover:underline">Hapus</button>
+                          </td>
+                        ` : ''}
+                      </tr>
+                    `;
+                  }).join('')}
                 </tbody>
               </table>
             </div>
@@ -2448,6 +2894,10 @@
         state.materialCatFilter = e.target.value;
         renderMaterials(container);
       });
+      document.getElementById('mat-pay-filter')?.addEventListener('change', (e) => {
+        state.materialPayFilter = e.target.value;
+        renderMaterials(container);
+      });
 
       document.getElementById('btn-add-plan')?.addEventListener('click', () => openPlanModal(pid));
       document.getElementById('btn-add-actual-multi')?.addEventListener('click', () => openMultiActualModal(pid, allPlans));
@@ -2459,7 +2909,7 @@
           showToast('Export Rencana Bahan selesai.');
         };
         document.getElementById('btn-exp-act').onclick = () => {
-          downloadCSV(`Belanja_Aktual_${projName}.csv`, ['Tanggal Beli', 'Toko', 'Nama Bahan', 'Kategori', 'Qty Beli', 'Satuan', 'Harga Satuan', 'Total Harga', 'Dicatat Oleh'], allActuals.map(a => [a.tanggalBeli, a.toko || '', a.namaBahan, a.kategori || '', a.qtyBeli, a.satuan || '', a.hargaSatuan || 0, a.totalHarga || 0, a.dicatatOleh || '']));
+          downloadCSV(`Belanja_Aktual_${projName}.csv`, ['Tanggal Beli', 'Toko', 'Nama Bahan', 'Kategori', 'Qty Beli', 'Satuan', 'Harga Satuan', 'Total Harga', 'Status Bayar', 'Jatuh Tempo', 'Dicatat Oleh'], allActuals.map(a => [a.tanggalBeli, a.toko || '', a.namaBahan, a.kategori || '', a.qtyBeli, a.satuan || '', a.hargaSatuan || 0, a.totalHarga || 0, a.statusBayar || 'Tunai', a.jatuhTempo || '', a.dicatatOleh || '']));
           showToast('Export Belanja Aktual selesai.');
         };
         document.getElementById('btn-imp-plan').onclick = () => openImportCSVModal('plan', pid);
@@ -2479,6 +2929,13 @@
             if (!(await showConfirm('Hapus Rencana Bahan', 'Yakin ingin menghapus item rencana ini?'))) return;
             await dbService.remove('material_plans', btn.dataset.delPlan);
             showToast('Rencana bahan dihapus.');
+            renderMaterials(container);
+          });
+        });
+        container.querySelectorAll('[data-lunasi-act]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            await dbService.update('material_actuals', btn.dataset.lunasiAct, { statusBayar: 'Lunas' });
+            showToast('Nota tempo ditandai Lunas.');
             renderMaterials(container);
           });
         });
@@ -2593,6 +3050,20 @@
               <input type="number" min="0" step="100" id="eact-harga" required value="${existing.hargaSatuan || 0}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
             </div>
           </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Status Pembayaran</label>
+              <select id="eact-status" class="dark-input w-full px-3 py-2 rounded-xl text-sm">
+                <option value="Tunai" ${(existing.statusBayar || 'Tunai') === 'Tunai' ? 'selected' : ''}>Tunai</option>
+                <option value="Tempo" ${existing.statusBayar === 'Tempo' ? 'selected' : ''}>Tempo (Belum Lunas)</option>
+                <option value="Lunas" ${existing.statusBayar === 'Lunas' ? 'selected' : ''}>Lunas</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Jatuh Tempo (Jika Tempo)</label>
+              <input type="date" id="eact-jt" value="${escapeHtml(existing.jatuhTempo || '')}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
+            </div>
+          </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" id="cancel-eact" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
             <button type="submit" class="btn-amber px-5 py-2 rounded-xl text-sm">Update Belanja</button>
@@ -2604,6 +3075,7 @@
         e.preventDefault();
         const qty = Number(document.getElementById('eact-qty').value) || 0;
         const harga = Number(document.getElementById('eact-harga').value) || 0;
+        const statusBayar = document.getElementById('eact-status').value;
         await dbService.update('material_actuals', existing.id, {
           tanggalBeli: document.getElementById('eact-tgl').value,
           toko: document.getElementById('eact-toko').value.trim(),
@@ -2612,7 +3084,9 @@
           qtyBeli: qty,
           satuan: document.getElementById('eact-satuan').value.trim(),
           hargaSatuan: harga,
-          totalHarga: qty * harga
+          totalHarga: qty * harga,
+          statusBayar,
+          jatuhTempo: statusBayar === 'Tempo' ? document.getElementById('eact-jt').value : ''
         });
         showToast('Belanja aktual diperbarui.');
         closeModal();
@@ -2625,7 +3099,7 @@
       openModal('Catat Belanja Bahan Sekaligus (Per Nota)', `
         <datalist id="plan-suggestions">${datalistOpts}</datalist>
         <form id="modal-multi-act-form" class="space-y-4">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25">
             <div>
               <label class="block text-xs font-bold text-emerald-300 mb-1">Tanggal Beli (Wajib)</label>
               <input type="date" id="nota-tgl" required value="${todayStr()}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
@@ -2633,6 +3107,17 @@
             <div>
               <label class="block text-xs font-bold text-emerald-300 mb-1">Nama Toko / Supplier (Wajib)</label>
               <input type="text" id="nota-toko" required placeholder="Contoh: TB Sumber Makmur" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-emerald-300 mb-1">Pembayaran Nota</label>
+              <select id="nota-status" class="dark-input w-full px-3 py-2 rounded-xl text-sm">
+                <option value="Tunai">Tunai</option>
+                <option value="Tempo">Tempo (Hutang Toko)</option>
+              </select>
+            </div>
+            <div id="nota-jt-wrap" class="hidden">
+              <label class="block text-xs font-bold text-amber-300 mb-1">Jatuh Tempo</label>
+              <input type="date" id="nota-jt" value="${todayStr()}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
             </div>
           </div>
 
@@ -2729,11 +3214,16 @@
       addRow();
       document.getElementById('btn-add-nota-row').onclick = addRow;
       document.getElementById('cancel-multi-act').onclick = closeModal;
+      document.getElementById('nota-status').addEventListener('change', (e) => {
+        document.getElementById('nota-jt-wrap').classList.toggle('hidden', e.target.value !== 'Tempo');
+      });
 
       document.getElementById('modal-multi-act-form').onsubmit = async (e) => {
         e.preventDefault();
         const tgl = document.getElementById('nota-tgl').value;
         const toko = document.getElementById('nota-toko').value.trim();
+        const statusBayar = document.getElementById('nota-status').value;
+        const jatuhTempo = statusBayar === 'Tempo' ? document.getElementById('nota-jt').value : '';
         const rows = Array.from(rowsContainer.querySelectorAll('.nota-item-row'));
         const btn = document.getElementById('btn-save-multi-act');
         btn.disabled = true; btn.textContent = 'Menyimpan...';
@@ -2752,6 +3242,8 @@
               satuan: row.querySelector('.item-satuan').value.trim(),
               hargaSatuan: harga,
               totalHarga: qty * harga,
+              statusBayar,
+              jatuhTempo,
               dicatatOleh: state.currentUser.nama
             });
           }
@@ -2822,6 +3314,8 @@
             if (!r[2]) continue;
             const qty = Number(r[4]) || 0;
             const harga = Number(r[6]) || 0;
+            const statusBayar = r[7] ? r[7] : 'Tunai';
+            const jatuhTempo = statusBayar === 'Tempo' ? (r[8] || '') : '';
             await dbService.add('material_actuals', {
               projectId,
               tanggalBeli: r[0] || todayStr(),
@@ -2832,6 +3326,8 @@
               satuan: r[5] || 'Unit',
               hargaSatuan: harga,
               totalHarga: qty * harga,
+              statusBayar,
+              jatuhTempo,
               dicatatOleh: state.currentUser.nama
             });
             imported++;
@@ -3302,6 +3798,8 @@
           nama: w?.nama || a.namaTukang,
           jabatan: w?.jabatan || '-',
           kelompok,
+          noHp: w?.noHp || '',
+          days: a.days || {},
           tarifHarian, totalHari, upahPokok, totalLembur, totalKasbon, gajiBersih,
           ketLembur: a.ketLembur || '',
           ketKasbon: a.ketKasbon || '',
@@ -3375,11 +3873,14 @@
                       <div class="text-slate-400">Kasbon:</div><div class="text-right font-semibold text-rose-400 tabular-nums">-${formatIDR(r.totalKasbon)}</div>
                       <div class="text-white font-bold pt-1 border-t border-slate-700">Diterima Bersih:</div><div class="text-right font-extrabold text-amber-400 pt-1 border-t border-slate-700 tabular-nums">${formatIDR(r.gajiBersih)}</div>
                     </div>
-                    ${isAdmin() ? `
-                      <button data-toggle-pay="${r.workerId}" class="w-full py-2 rounded-xl text-xs font-bold ${isLunas ? 'bg-slate-800 text-slate-300' : 'bg-emerald-600 text-white'} transition">
-                        ${isLunas ? 'Batal Lunas' : 'Tandai Lunas'}
-                      </button>
-                    ` : ''}
+                    <div class="flex gap-2">
+                      <button type="button" data-wa-pay="${r.workerId}" class="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 transition">Kirim WA</button>
+                      ${isAdmin() ? `
+                        <button data-toggle-pay="${r.workerId}" class="flex-1 py-2 rounded-xl text-xs font-bold ${isLunas ? 'bg-slate-800 text-slate-300' : 'bg-emerald-600 text-white'} transition">
+                          ${isLunas ? 'Batal Lunas' : 'Tandai Lunas'}
+                        </button>
+                      ` : ''}
+                    </div>
                   </div>
                 `;
               }).join('')}
@@ -3397,7 +3898,7 @@
                     <th class="px-3 py-3 text-right">Kasbon</th>
                     <th class="px-3 py-3 text-right">Gaji Bersih</th>
                     <th class="px-3 py-3 text-center">Status</th>
-                    ${isAdmin() ? '<th class="px-3 py-3 text-right">Aksi</th>' : ''}
+                    <th class="px-3 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-800/80 text-sm">
@@ -3425,13 +3926,14 @@
                             ${isLunas ? 'Lunas' : 'Belum Dibayar'}
                           </span>
                         </td>
-                        ${isAdmin() ? `
-                          <td class="px-3 py-3 text-right whitespace-nowrap">
+                        <td class="px-3 py-3 text-right whitespace-nowrap space-x-1.5">
+                          <button type="button" data-wa-pay="${r.workerId}" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 transition" title="${r.noHp ? `Kirim ke ${escapeHtml(r.noHp)}` : 'Pilih kontak di WhatsApp'}">Kirim WA</button>
+                          ${isAdmin() ? `
                             <button data-toggle-pay="${r.workerId}" class="px-2.5 py-1 rounded-lg text-xs font-semibold ${isLunas ? 'bg-slate-800 text-slate-300 hover:bg-slate-700' : 'bg-emerald-600 text-white hover:bg-emerald-500'} transition">
                               ${isLunas ? 'Batal Lunas' : 'Tandai Lunas'}
                             </button>
-                          </td>
-                        ` : ''}
+                          ` : ''}
+                        </td>
                       </tr>
                     `;
                   }).join('')}
@@ -3503,6 +4005,13 @@
         triggerPrintHTML(html);
       });
 
+      container.querySelectorAll('[data-wa-pay]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = rows.find(x => x.workerId === btn.dataset.waPay);
+          if (row) openSlipWhatsApp(row, projObj?.namaProyek || '-', week);
+        });
+      });
+
       if (isAdmin()) {
         const setWorkerPayrollStatus = async (row, newStatus) => {
           const payload = {
@@ -3563,18 +4072,23 @@
           <div class="flex flex-wrap items-center gap-2">
             <div class="inline-flex p-1 bg-slate-900/90 border border-slate-700/60 rounded-xl">
               <button id="mtab-workers" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'workers' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Tukang</button>
-              <button id="mtab-users" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'users' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Akun Lapangan</button>
+              <button id="mtab-users" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'users' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Akun</button>
               <button id="mtab-categories" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'categories' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Kategori</button>
+              <button id="mtab-backup" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${tab === 'backup' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Backup</button>
             </div>
-            <button id="btn-add-master" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm">
-              + ${tab === 'workers' ? 'Tukang' : (tab === 'users' ? 'Akun' : 'Kategori')}
-            </button>
+            ${tab !== 'backup' ? `
+              <button id="btn-add-master" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm">
+                + ${tab === 'workers' ? 'Tukang' : (tab === 'users' ? 'Akun' : 'Kategori')}
+              </button>
+            ` : ''}
           </div>
         </div>
 
-        <div class="mb-4">
-          <input type="search" id="master-search-input" value="${escapeHtml(state.masterSearch)}" placeholder="Cari ${tab === 'workers' ? 'nama tukang / kelompok' : (tab === 'users' ? 'nama / username' : 'nama kategori')}..." class="dark-input w-full sm:max-w-sm px-3.5 py-2 rounded-xl text-sm" />
-        </div>
+        ${tab !== 'backup' ? `
+          <div class="mb-4">
+            <input type="search" id="master-search-input" value="${escapeHtml(state.masterSearch)}" placeholder="Cari ${tab === 'workers' ? 'nama tukang / kelompok' : (tab === 'users' ? 'nama / username' : 'nama kategori')}..." class="dark-input w-full sm:max-w-sm px-3.5 py-2 rounded-xl text-sm" />
+          </div>
+        ` : ''}
 
         <div id="master-content" class="glass-card rounded-2xl overflow-hidden"></div>
       `;
@@ -3582,17 +4096,18 @@
       document.getElementById('mtab-workers').onclick = () => { state.masterTab = 'workers'; state.masterSearch = ''; renderMasterData(container); };
       document.getElementById('mtab-users').onclick = () => { state.masterTab = 'users'; state.masterSearch = ''; renderMasterData(container); };
       document.getElementById('mtab-categories').onclick = () => { state.masterTab = 'categories'; state.masterSearch = ''; renderMasterData(container); };
-      document.getElementById('master-search-input').addEventListener('input', (e) => {
+      document.getElementById('mtab-backup').onclick = () => { state.masterTab = 'backup'; state.masterSearch = ''; renderMasterData(container); };
+      document.getElementById('master-search-input')?.addEventListener('input', (e) => {
         state.masterSearch = e.target.value;
         renderMasterData(container);
         const el = document.getElementById('master-search-input');
         if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
       });
-      document.getElementById('btn-add-master').onclick = () => {
+      document.getElementById('btn-add-master')?.addEventListener('click', () => {
         if (tab === 'workers') openWorkerModal();
         else if (tab === 'users') openUserModal();
         else openCategoryModal();
-      };
+      });
 
       const contentEl = document.getElementById('master-content');
 
@@ -3605,7 +4120,7 @@
                 <div class="flex items-start justify-between gap-2">
                   <div>
                     <div class="font-bold text-sm text-white">${escapeHtml(w.nama)}</div>
-                    <div class="text-[11px] text-slate-400">${escapeHtml(w.jabatan)} &bull; ${escapeHtml(w.kelompok || 'Umum')}</div>
+                    <div class="text-[11px] text-slate-400">${escapeHtml(w.jabatan)} &bull; ${escapeHtml(w.kelompok || 'Umum')}${w.noHp ? ` &bull; ${escapeHtml(w.noHp)}` : ''}</div>
                   </div>
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${w.status === 'Aktif' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-700 text-slate-300'}">${escapeHtml(w.status)}</span>
                 </div>
@@ -3634,7 +4149,10 @@
               <tbody class="divide-y divide-slate-800/80 text-sm">
                 ${list.map(w => `
                   <tr class="hover:bg-slate-800/40">
-                    <td class="px-4 py-3 font-bold text-white">${escapeHtml(w.nama)}</td>
+                    <td class="px-4 py-3">
+                      <div class="font-bold text-white">${escapeHtml(w.nama)}</div>
+                      ${w.noHp ? `<div class="text-[11px] text-emerald-400">${escapeHtml(w.noHp)}</div>` : ''}
+                    </td>
                     <td class="px-4 py-3 text-slate-300">${escapeHtml(w.jabatan)}</td>
                     <td class="px-4 py-3 text-xs font-semibold text-sky-300">${escapeHtml(w.kelompok || 'Umum')}</td>
                     <td class="px-4 py-3 text-right font-semibold tabular-nums">${formatIDR(w.tarifHarian)}</td>
@@ -3720,7 +4238,7 @@
           showToast('Akun lapangan dihapus.');
           renderMasterData(container);
         });
-      } else {
+      } else if (tab === 'categories') {
         const list = state.data.material_categories.filter(c => !kw || (c.nama || '').toLowerCase().includes(kw));
         contentEl.innerHTML = list.length === 0 ? `<div class="p-8 text-center text-sm text-slate-400">Belum ada kategori bahan.</div>` : `
           <div class="overflow-x-auto">
@@ -3752,6 +4270,118 @@
           showToast('Kategori bahan dihapus.');
           renderMasterData(container);
         });
+      } else {
+        const totalDocs = ALL_COLLECTIONS.reduce((s, c) => s + (state.data[c]?.length || 0), 0);
+        contentEl.innerHTML = `
+          <div class="p-5 sm:p-6 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-700/60">
+              <div>
+                <h3 class="text-base font-extrabold text-white">Backup &amp; Restore Database Keseluruhan</h3>
+                <p class="text-xs text-slate-400">Ekspor seluruh ${ALL_COLLECTIONS.length} koleksi (${totalDocs} dokumen) ke 1 file JSON atau pulihkan dari arsip.</p>
+              </div>
+              <button type="button" id="btn-backup-json" class="btn-amber px-4 py-2.5 rounded-xl text-xs sm:text-sm shrink-0">
+                Download Backup JSON
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              ${ALL_COLLECTIONS.map(col => `
+                <div class="glass-inner rounded-xl p-3 flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-slate-300 truncate">${escapeHtml(col)}</span>
+                  <span class="text-xs font-extrabold text-sky-400 tabular-nums">${state.data[col]?.length || 0}</span>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="p-4 sm:p-5 rounded-2xl glass-inner space-y-3">
+              <div class="text-sm font-bold text-white">Restore dari File Backup (.json)</div>
+              <p class="text-xs text-slate-400">Pilih file hasil export <code>PMCentral_Backup_*.json</code>. Mode <b>Gabungkan</b> aman untuk menambah/memperbarui ID tanpa menghapus data baru; mode <b>Timpa Semua</b> akan menghapus data lama terlebih dahulu.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input type="file" id="restore-json-input" accept=".json,application/json" class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-500/20 file:text-sky-300 hover:file:bg-blue-500/30" />
+                <select id="restore-mode" class="dark-input w-full px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold">
+                  <option value="merge">Gabungkan / Update Aman (Rekomendasi)</option>
+                  <option value="replace">Timpa Semua Data (Hapus Lama &amp; Isi Ulang)</option>
+                </select>
+              </div>
+              <div class="flex justify-end pt-1">
+                <button type="button" id="btn-restore-json" class="keep-white px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-bold transition">
+                  Proses Restore JSON
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btn-backup-json').onclick = () => {
+          const payload = {
+            app: 'PM Central',
+            version: 2,
+            mode: IS_PREVIEW ? 'preview' : 'production',
+            exportedAt: new Date().toISOString(),
+            collections: state.data
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `PMCentral_Backup_${todayStr()}.json`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('File backup JSON berhasil diunduh.');
+        };
+
+        document.getElementById('btn-restore-json').onclick = async () => {
+          const file = document.getElementById('restore-json-input').files?.[0];
+          if (!file) { showToast('Pilih file JSON backup terlebih dahulu.', 'error'); return; }
+          const mode = document.getElementById('restore-mode').value;
+          let parsed;
+          try {
+            parsed = JSON.parse(await file.text());
+          } catch (_) {
+            showToast('File JSON tidak valid / rusak.', 'error');
+            return;
+          }
+          const colsObj = parsed?.collections;
+          if (!colsObj || typeof colsObj !== 'object') {
+            showToast('Format backup tidak dikenali (properti collections tidak ditemukan).', 'error');
+            return;
+          }
+          const confirmMsg = mode === 'replace'
+            ? 'PERHATIAN: Mode Timpa Semua akan MENGHAPUS seluruh data saat ini dan menggantinya dengan isi backup. Lanjutkan?'
+            : 'Gabungkan dan perbarui data dari file backup JSON ke database saat ini?';
+          if (!(await showConfirm('Restore Database JSON', confirmMsg))) return;
+
+          const btn = document.getElementById('btn-restore-json');
+          btn.disabled = true; btn.textContent = 'Memulihkan...';
+          try {
+            if (mode === 'replace') {
+              for (const col of ALL_COLLECTIONS) {
+                const existingIds = (state.data[col] || []).map(x => x.id);
+                for (const id of existingIds) {
+                  await dbService.remove(col, id);
+                }
+              }
+            }
+            let restored = 0;
+            for (const col of ALL_COLLECTIONS) {
+              const items = Array.isArray(colsObj[col]) ? colsObj[col] : [];
+              for (const item of items) {
+                if (!item || typeof item !== 'object') continue;
+                const { id, ...rest } = item;
+                if (id) await dbService.setWithId(col, String(id), rest);
+                else await dbService.add(col, rest);
+                restored++;
+              }
+            }
+            showToast(`Restore selesai (${restored} dokumen dipulihkan).`);
+            renderMasterData(container);
+          } catch (err) {
+            showToast('Gagal restore JSON: ' + (err.message || 'Error'), 'error');
+            btn.disabled = false; btn.textContent = 'Proses Restore JSON';
+          }
+        };
       }
     };
 
@@ -3801,10 +4431,14 @@
               <input type="text" id="wrk-kelompok" required value="${escapeHtml(existing?.kelompok || 'Kelompok A - Struktur')}" placeholder="Kelompok A" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Tarif Harian (Rp)</label>
               <input type="number" min="0" step="5000" id="wrk-tarif" required value="${existing?.tarifHarian || ''}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">No. WhatsApp (Opsional)</label>
+              <input type="tel" id="wrk-hp" value="${escapeHtml(existing?.noHp || '')}" placeholder="081234567890" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Status</label>
@@ -3828,6 +4462,7 @@
           jabatan: document.getElementById('wrk-jabatan').value.trim(),
           kelompok: document.getElementById('wrk-kelompok').value.trim(),
           tarifHarian: Number(document.getElementById('wrk-tarif').value),
+          noHp: document.getElementById('wrk-hp').value.trim(),
           status: document.getElementById('wrk-status').value
         };
         if (existing) {
