@@ -357,19 +357,13 @@
 
     <!-- LOGIN & COMMAND CENTER HERO VIEW -->
     <div id="login-view" class="min-h-screen flex flex-col justify-between p-4 sm:p-6 lg:p-10">
-      <!-- Top Bar (Co-Branded: Company Logo + PM Central Logo + Theme Toggle) -->
-      <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-2 mb-4 sm:mb-8">
-        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
-          <div class="flex items-center shrink-0">
-            <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-12 sm:h-16 md:h-[72px] w-auto max-w-[160px] sm:max-w-[220px] object-contain" onerror="this.style.display='none';" />
-          </div>
-          <div class="logo-divider h-10 sm:h-14 w-px bg-slate-600/40 shrink-0"></div>
-          <div class="flex items-center gap-3 shrink-0">
-            <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-14 sm:h-20 md:h-24 w-auto max-w-[200px] sm:max-w-[280px] object-contain drop-shadow-[0_6px_18px_rgba(59,130,246,0.28)]" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-            <div style="display:none" class="items-center gap-1.5">
-              <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">PM</span>
-              <span class="text-xl sm:text-2xl font-extrabold tracking-tight text-amber-400">Central</span>
-            </div>
+      <!-- Top Bar (Prominent PM Central Logo + Theme Toggle) -->
+      <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-2 mb-4 sm:mb-6">
+        <div class="flex items-center gap-3 shrink-0">
+          <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-16 sm:h-20 md:h-24 w-auto max-w-[340px] object-contain drop-shadow-[0_6px_18px_rgba(59,130,246,0.3)]" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <div style="display:none" class="items-center gap-1.5">
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">PM</span>
+            <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-400">Central</span>
           </div>
         </div>
         <div class="flex items-center gap-2.5 ml-auto">
@@ -381,10 +375,28 @@
         </div>
       </header>
 
-      <!-- Main Split: On Mobile, Login Card First; On Desktop, Hero Left + Login Right -->
-      <div class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center my-auto">
-        <!-- Login Card (Order 1 on Mobile, Order 2 on Desktop) -->
-        <div class="lg:col-span-5 lg:order-2 glass-card rounded-3xl p-5 sm:p-7">
+      <!-- Main Split: Dominant Company Logo Showcase + Login Card + Feature Highlights -->
+      <div class="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center my-auto">
+        <!-- Block 1: Dominant Company Logo Hero Showcase (1st on Mobile, Top-Left on Desktop) -->
+        <div class="lg:col-span-7 lg:col-start-1 lg:row-start-1 glass-card rounded-3xl p-5 sm:p-7 flex flex-col items-center lg:items-start text-center lg:text-left relative overflow-hidden">
+          <div class="pointer-events-none absolute -top-16 -right-16 w-56 h-56 rounded-full bg-blue-500/15 blur-3xl"></div>
+          <div class="pointer-events-none absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
+          <div class="relative z-10 w-full flex flex-col items-center lg:items-start">
+            <div class="mb-4 sm:mb-5 w-full flex justify-center lg:justify-start">
+              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-32 sm:h-44 md:h-48 lg:h-56 xl:h-64 w-auto max-w-full object-contain drop-shadow-[0_10px_30px_rgba(59,130,246,0.28)]" onerror="this.style.display='none';" />
+            </div>
+            <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-[1.15] tracking-tight">
+              Every Construction Project.<br/>
+              <span class="text-gradient-amber">One Command Center.</span>
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-300 mt-2.5 max-w-xl leading-relaxed">
+              Rencanakan anggaran, pantau belanja material per nota, catat laporan harian &amp; progres fisik lapangan, serta hitung gaji tukang mingguan dalam satu platform responsif.
+            </p>
+          </div>
+        </div>
+
+        <!-- Block 2: Hybrid Login Card (2nd on Mobile, Right Column Spanning 2 Rows on Desktop) -->
+        <div class="lg:col-span-5 lg:col-start-8 lg:row-start-1 lg:row-span-2 glass-card rounded-3xl p-5 sm:p-7">
           <div class="mb-5">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-500/15 border border-blue-400/25 text-[11px] font-bold text-sky-300 mb-2">
               Akses Terpadu Sistem Proyek
@@ -443,54 +455,42 @@
           </form>
         </div>
 
-        <!-- Hero & Highlights (Order 2 on Mobile, Order 1 on Desktop) -->
-        <div class="lg:col-span-7 lg:order-1 space-y-6">
-          <div>
-            <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white leading-[1.12] tracking-tight">
-              Every Construction Project.<br/>
-              <span class="text-gradient-amber">One Command Center.</span>
-            </h1>
-            <p class="text-sm sm:text-base text-slate-300 mt-3 max-w-xl leading-relaxed">
-              Rencanakan anggaran, pantau belanja material per nota, catat laporan harian &amp; progres fisik lapangan, serta hitung gaji tukang mingguan dalam satu platform responsif.
-            </p>
+        <!-- Block 3: Feature Highlights (3rd on Mobile, Bottom-Left on Desktop) -->
+        <div class="lg:col-span-7 lg:col-start-1 lg:row-start-2 grid grid-cols-2 gap-3">
+          <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/30 text-sky-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            </div>
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-white">Budget &amp; Cost Control</div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Realisasi bahan + tenaga vs nilai kontrak real-time.</p>
+            </div>
           </div>
-
-          <div class="grid grid-cols-2 sm:grid-cols-2 gap-3">
-            <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
-              <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/30 text-sky-400 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-              </div>
-              <div>
-                <div class="text-xs sm:text-sm font-bold text-white">Budget &amp; Cost Control</div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Realisasi bahan + tenaga vs nilai kontrak real-time.</p>
-              </div>
+          <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
             </div>
-            <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
-              <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              </div>
-              <div>
-                <div class="text-xs sm:text-sm font-bold text-white">Field Progress &amp; Log</div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Laporan harian, cuaca, progres fisik % &amp; absen Senin–Sabtu.</p>
-              </div>
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-white">Field Progress &amp; Log</div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Laporan harian, cuaca, progres fisik % &amp; absen Senin–Sabtu.</p>
             </div>
-            <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
-              <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-              </div>
-              <div>
-                <div class="text-xs sm:text-sm font-bold text-white">Material Tracking</div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Nota multi-item, kategori &amp; peringatan stok menipis.</p>
-              </div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
             </div>
-            <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
-              <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/30 text-purple-400 flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
-              </div>
-              <div>
-                <div class="text-xs sm:text-sm font-bold text-white">Payroll Sabtu Sore</div>
-                <p class="text-[11px] text-slate-400 mt-0.5">Rekap otomatis lembur, kasbon &amp; cetak slip ringkas.</p>
-              </div>
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-white">Material Tracking</div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Nota multi-item, kategori &amp; peringatan stok menipis.</p>
+            </div>
+          </div>
+          <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
+            <div class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-400/30 text-purple-400 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+            </div>
+            <div>
+              <div class="text-xs sm:text-sm font-bold text-white">Payroll Sabtu Sore</div>
+              <p class="text-[11px] text-slate-400 mt-0.5">Rekap otomatis lembur, kasbon &amp; cetak slip ringkas.</p>
             </div>
           </div>
         </div>
@@ -507,14 +507,12 @@
       <!-- Desktop Fixed Sidebar (>= 768px) -->
       <aside id="desktop-sidebar" class="fixed top-0 left-0 bottom-0 w-64 glass-nav border-r border-blue-500/20 flex-col justify-between z-30 p-4">
         <div>
-          <div class="px-2 py-2 mb-5 space-y-2.5">
-            <div class="flex items-center justify-between gap-2">
-              <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-12 w-auto max-w-[170px] object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <div class="glass-inner rounded-2xl p-3 mb-5 space-y-2.5 text-center">
+            <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-16 w-auto max-w-full mx-auto object-contain" onerror="this.style.display='none';" />
+            <div class="pt-2 border-t border-slate-800/80 flex flex-col items-center gap-1.5">
+              <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-11 w-auto max-w-full mx-auto object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
               <div style="display:none" class="text-base font-extrabold tracking-tight text-white">PM <span class="text-amber-400">Central</span></div>
-            </div>
-            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
-              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-8 w-auto max-w-[130px] object-contain opacity-95" onerror="this.style.display='none';" />
-              <div id="sidebar-preview-badge" class="hidden text-[10px] font-bold text-amber-300 bg-amber-500/20 border border-amber-400/30 px-1.5 py-0.5 rounded">Preview</div>
+              <div id="sidebar-preview-badge" class="hidden text-[10px] font-bold text-amber-300 bg-amber-500/20 border border-amber-400/30 px-2 py-0.5 rounded">Preview</div>
             </div>
           </div>
 
@@ -559,30 +557,30 @@
         </div>
 
         <!-- Mobile Top Header (< 768px) -->
-        <header class="md:hidden sticky top-0 z-20 glass-nav border-b border-blue-500/20 px-3.5 py-2.5 flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-8 w-auto max-w-[76px] object-contain shrink-0" onerror="this.style.display='none';" />
-            <div class="logo-divider h-6 w-px bg-slate-600/40 shrink-0"></div>
-            <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-9 w-auto max-w-[105px] object-contain shrink-0" onerror="this.style.display='none';" />
-            <div class="min-w-0">
-              <div class="flex items-center gap-1">
-                <span id="mobile-preview-badge" class="hidden text-[9px] font-bold text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded">Preview</span>
+        <header class="md:hidden sticky top-0 z-20 glass-nav border-b border-blue-500/20 px-3.5 py-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-10 w-auto max-w-[115px] object-contain shrink-0" onerror="this.style.display='none';" />
+              <div class="logo-divider h-7 w-px bg-slate-600/40 shrink-0"></div>
+              <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-10 w-auto max-w-[115px] object-contain shrink-0" onerror="this.style.display='none';" />
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" id="btn-theme-mobile" class="p-2 rounded-xl glass-inner text-slate-300" title="Ganti Tema" aria-label="Ganti Mode Gelap atau Terang"></button>
+              <div class="relative">
+                <button id="btn-notif-mobile" class="relative p-2 rounded-xl glass-inner text-slate-300" aria-label="Notifikasi">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+                  <span id="notif-badge-mobile" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-slate-950 text-[9px] font-extrabold flex items-center justify-center">0</span>
+                </button>
+                <div id="notif-popover-mobile" class="hidden fixed left-3 right-3 top-20 glass-card rounded-2xl p-3 z-40 shadow-2xl"></div>
               </div>
-              <p id="mobile-user-info" class="text-[11px] text-slate-400 truncate">-</p>
+              <button id="btn-logout-mobile" class="p-2 rounded-xl text-rose-300 bg-rose-500/15 border border-rose-500/25" aria-label="Keluar">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" id="btn-theme-mobile" class="p-2 rounded-xl glass-inner text-slate-300" title="Ganti Tema" aria-label="Ganti Mode Gelap atau Terang"></button>
-            <div class="relative">
-              <button id="btn-notif-mobile" class="relative p-2 rounded-xl glass-inner text-slate-300" aria-label="Notifikasi">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-                <span id="notif-badge-mobile" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-slate-950 text-[9px] font-extrabold flex items-center justify-center">0</span>
-              </button>
-              <div id="notif-popover-mobile" class="hidden fixed left-3 right-3 top-14 glass-card rounded-2xl p-3 z-40 shadow-2xl"></div>
-            </div>
-            <button id="btn-logout-mobile" class="p-2 rounded-xl text-rose-300 bg-rose-500/15 border border-rose-500/25" aria-label="Keluar">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-            </button>
+          <div class="flex items-center justify-between gap-2 mt-1.5 pt-1 border-t border-slate-800/80">
+            <p id="mobile-user-info" class="text-[11px] text-slate-400 truncate">-</p>
+            <span id="mobile-preview-badge" class="hidden text-[9px] font-bold text-amber-300 bg-amber-500/20 px-1.5 py-0.5 rounded shrink-0">Preview</span>
           </div>
         </header>
 
