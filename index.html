@@ -909,6 +909,34 @@
       return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
     };
 
+    const formatRupiahDigits = (val) => {
+      const digits = String(val ?? '').replace(/\D/g, '');
+      if (!digits) return '';
+      const stripped = digits.replace(/^0+(?=\d)/, '');
+      return stripped.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    };
+
+    const parseRupiahInput = (val) => Number(String(val ?? '').replace(/\D/g, '')) || 0;
+
+    const bindRupiahInputs = (rootEl = document) => {
+      if (!rootEl) return;
+      rootEl.querySelectorAll('.rupiah-input').forEach(inp => {
+        if (inp.value !== '') inp.value = formatRupiahDigits(inp.value);
+        if (inp.dataset.rupiahBound === '1') return;
+        inp.dataset.rupiahBound = '1';
+        inp.addEventListener('input', () => {
+          const oldVal = inp.value;
+          const posFromEnd = oldVal.length - (inp.selectionStart ?? oldVal.length);
+          const formatted = formatRupiahDigits(oldVal);
+          inp.value = formatted;
+          try {
+            const newPos = Math.max(0, formatted.length - posFromEnd);
+            inp.setSelectionRange(newPos, newPos);
+          } catch (_) {}
+        });
+      });
+    };
+
     const escapeHtml = (str) => String(str ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 
     const showToast = (msg, type = 'success') => {
@@ -944,7 +972,9 @@
       const box = document.getElementById('form-modal-box');
       box.className = `glass-card rounded-t-3xl sm:rounded-2xl ${wide ? 'max-w-4xl' : 'max-w-lg'} w-full max-h-[92vh] flex flex-col overflow-hidden`;
       document.getElementById('form-modal-title').textContent = title;
-      document.getElementById('form-modal-body').innerHTML = htmlContent;
+      const bodyEl = document.getElementById('form-modal-body');
+      bodyEl.innerHTML = htmlContent;
+      bindRupiahInputs(bodyEl);
       document.getElementById('form-modal').classList.remove('hidden');
     };
 
@@ -2168,7 +2198,8 @@
               <select id="inc-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold">
                 ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
               </select>
-              ${pid && incomes.length > 0 ? `<button id="btn-exp-inc-csv" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold">Export CSV</button>` : ''}
+              ${pid ? `<button id="btn-exp-inc-csv" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold">Export CSV</button>` : ''}
+              ${isAdmin() && pid ? `<button id="btn-imp-inc-csv" class="px-3 py-2 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/30 text-sky-300 text-xs font-semibold">Import CSV</button>` : ''}
             </div>
           </div>
 
@@ -2256,10 +2287,14 @@
           renderProjects(container);
         });
         document.getElementById('btn-exp-inc-csv')?.addEventListener('click', () => {
+          if (incomes.length === 0) { showToast('Belum ada data kas masuk untuk diexport.', 'error'); return; }
           const pName = (proj?.namaProyek || 'proyek').replace(/\s+/g, '_');
           downloadCSV(`Kas_Masuk_${pName}.csv`, ['Tanggal', 'Keterangan', 'Metode', 'Nominal', 'Dicatat Oleh'], incomes.map(i => [i.tanggal, i.keterangan, i.metode || '', i.nominal, i.dicatatOleh || '']));
           showToast('Export Kas Masuk selesai.');
         });
+        if (isAdmin() && pid) {
+          document.getElementById('btn-imp-inc-csv')?.addEventListener('click', () => openImportCSVModal('income', pid));
+        }
         if (isAdmin()) {
           subEl.querySelectorAll('[data-edit-inc]').forEach(b => {
             b.onclick = () => {
@@ -2365,7 +2400,10 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1">Nominal Masuk (Rp)</label>
-            <input type="number" min="1000" step="50000" id="inc-nom" required value="${existing?.nominal || ''}" placeholder="50000000" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+              <input type="text" inputmode="numeric" id="inc-nom" required value="${existing?.nominal ? formatRupiahDigits(existing.nominal) : ''}" placeholder="30.000.000" class="rupiah-input dark-input w-full pl-10 pr-3.5 py-2 rounded-xl text-sm tabular-nums" />
+            </div>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" id="cancel-inc" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
@@ -2376,12 +2414,14 @@
       document.getElementById('cancel-inc').onclick = closeModal;
       document.getElementById('modal-inc-form').onsubmit = async (e) => {
         e.preventDefault();
+        const nominal = parseRupiahInput(document.getElementById('inc-nom').value);
+        if (nominal <= 0) { showToast('Nominal kas masuk harus lebih dari Rp 0.', 'error'); return; }
         const payload = {
           projectId,
           tanggal: document.getElementById('inc-tgl').value,
           metode: document.getElementById('inc-metode').value,
           keterangan: document.getElementById('inc-ket').value.trim(),
-          nominal: Number(document.getElementById('inc-nom').value) || 0,
+          nominal,
           dicatatOleh: state.currentUser.nama
         };
         if (existing) {
@@ -2410,7 +2450,10 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Nilai Proyek (Rp)</label>
-              <input type="number" min="0" step="100000" id="prj-nilai" required value="${existing?.nilaiProyek || 0}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+              <div class="relative">
+                <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                <input type="text" inputmode="numeric" id="prj-nilai" required value="${formatRupiahDigits(existing?.nilaiProyek ?? 0)}" placeholder="250.000.000" class="rupiah-input dark-input w-full pl-10 pr-3.5 py-2 rounded-xl text-sm tabular-nums" />
+              </div>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Sistem Tenaga</label>
@@ -2456,7 +2499,7 @@
         const payload = {
           namaProyek: document.getElementById('prj-nama').value.trim(),
           lokasi: document.getElementById('prj-lokasi').value.trim(),
-          nilaiProyek: Number(document.getElementById('prj-nilai').value) || 0,
+          nilaiProyek: parseRupiahInput(document.getElementById('prj-nilai').value),
           sistemTenaga: document.getElementById('prj-sistem').value,
           tanggalMulai: document.getElementById('prj-mulai').value,
           tanggalTarget: document.getElementById('prj-target').value,
@@ -3046,8 +3089,8 @@
               <input type="text" id="eact-satuan" required value="${escapeHtml(existing.satuan || '')}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-semibold text-slate-300 mb-1">Harga Satuan</label>
-              <input type="number" min="0" step="100" id="eact-harga" required value="${existing.hargaSatuan || 0}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Harga Satuan (Rp)</label>
+              <input type="text" inputmode="numeric" id="eact-harga" required value="${formatRupiahDigits(existing.hargaSatuan ?? 0)}" class="rupiah-input dark-input w-full px-3 py-2 rounded-xl text-sm tabular-nums" />
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
@@ -3074,7 +3117,7 @@
       document.getElementById('modal-edit-act-form').onsubmit = async (e) => {
         e.preventDefault();
         const qty = Number(document.getElementById('eact-qty').value) || 0;
-        const harga = Number(document.getElementById('eact-harga').value) || 0;
+        const harga = parseRupiahInput(document.getElementById('eact-harga').value);
         const statusBayar = document.getElementById('eact-status').value;
         await dbService.update('material_actuals', existing.id, {
           tanggalBeli: document.getElementById('eact-tgl').value,
@@ -3149,7 +3192,7 @@
         let grand = 0;
         rowsContainer.querySelectorAll('.nota-item-row').forEach(row => {
           const q = Number(row.querySelector('.item-qty').value) || 0;
-          const h = Number(row.querySelector('.item-harga').value) || 0;
+          const h = parseRupiahInput(row.querySelector('.item-harga').value);
           const tot = q * h;
           row.querySelector('.item-total').textContent = formatIDR(tot);
           grand += tot;
@@ -3183,7 +3226,7 @@
           </div>
           <div class="sm:col-span-2">
             <label class="block text-[10px] font-bold text-slate-400 mb-0.5">Harga Satuan (Rp)</label>
-            <input type="number" min="0" step="100" required placeholder="50000" class="item-harga dark-input w-full px-2 py-1.5 rounded-lg text-xs" />
+            <input type="text" inputmode="numeric" required placeholder="50.000" class="item-harga rupiah-input dark-input w-full px-2 py-1.5 rounded-lg text-xs tabular-nums" />
           </div>
           <div class="sm:col-span-2 flex flex-col justify-end">
             <span class="text-[10px] font-bold text-slate-400">Total</span>
@@ -3203,6 +3246,7 @@
             if (matched.kategori) rowDiv.querySelector('.item-kat').value = matched.kategori;
           }
         });
+        bindRupiahInputs(rowDiv);
         rowDiv.querySelector('.item-qty').addEventListener('input', recalcTotals);
         rowDiv.querySelector('.item-harga').addEventListener('input', recalcTotals);
         rowDiv.querySelector('.btn-rm-row').addEventListener('click', () => {
@@ -3231,7 +3275,7 @@
         try {
           for (const row of rows) {
             const qty = Number(row.querySelector('.item-qty').value);
-            const harga = Number(row.querySelector('.item-harga').value);
+            const harga = parseRupiahInput(row.querySelector('.item-harga').value);
             await dbService.add('material_actuals', {
               projectId,
               tanggalBeli: tgl,
@@ -3259,15 +3303,21 @@
 
     const openImportCSVModal = (type, projectId) => {
       const isPlan = type === 'plan';
-      openModal(isPlan ? 'Import Rencana Bahan (CSV)' : 'Import Belanja Aktual (CSV)', `
+      const isIncome = type === 'income';
+      const modalTitle = isPlan
+        ? 'Import Rencana Bahan (CSV)'
+        : (isIncome ? 'Import Kas Masuk / Termin (CSV)' : 'Import Belanja Aktual (CSV)');
+      const formatHint = isPlan
+        ? 'Nama Bahan,Kategori,Satuan,Qty Rencana'
+        : (isIncome
+          ? 'Tanggal (YYYY-MM-DD),Keterangan,Metode,Nominal'
+          : 'Tanggal Beli (YYYY-MM-DD),Toko,Nama Bahan,Kategori,Qty Beli,Satuan,Harga Satuan');
+
+      openModal(modalTitle, `
         <div class="space-y-4">
           <div class="p-3.5 rounded-xl glass-inner text-xs text-slate-300 space-y-1.5">
-            <p class="font-bold text-white">Format Kolom CSV (${isPlan ? '4 Kolom' : '7 Kolom'}):</p>
-            <p class="font-mono text-[11px] bg-slate-950/80 p-2 rounded border border-slate-700 text-sky-300 break-all">
-              ${isPlan
-                ? 'Nama Bahan,Kategori,Satuan,Qty Rencana'
-                : 'Tanggal Beli (YYYY-MM-DD),Toko,Nama Bahan,Kategori,Qty Beli,Satuan,Harga Satuan'}
-            </p>
+            <p class="font-bold text-white">Format Kolom CSV (${isPlan || isIncome ? '4 Kolom' : '7 Kolom'}):</p>
+            <p class="font-mono text-[11px] bg-slate-950/80 p-2 rounded border border-slate-700 text-sky-300 break-all">${formatHint}</p>
             <button type="button" id="btn-dl-template" class="text-amber-400 font-bold hover:underline">Download Template CSV</button>
           </div>
           <div>
@@ -3285,6 +3335,8 @@
       document.getElementById('btn-dl-template').onclick = () => {
         if (isPlan) {
           downloadCSV('Template_Rencana_Bahan.csv', ['Nama Bahan', 'Kategori', 'Satuan', 'Qty Rencana'], [['Semen Gresik 40kg', 'Bahan Pokok', 'Sak', '100']]);
+        } else if (isIncome) {
+          downloadCSV('Template_Kas_Masuk.csv', ['Tanggal', 'Keterangan', 'Metode', 'Nominal'], [[todayStr(), 'Termin 1 - DP Proyek', 'Transfer Bank', '30000000']]);
         } else {
           downloadCSV('Template_Belanja_Aktual.csv', ['Tanggal Beli', 'Toko', 'Nama Bahan', 'Kategori', 'Qty Beli', 'Satuan', 'Harga Satuan'], [[todayStr(), 'TB Sumber Makmur', 'Semen Gresik 40kg', 'Bahan Pokok', '50', 'Sak', '58000']]);
         }
@@ -3310,10 +3362,23 @@
               qtyRencana: Number(r[3]) || 0
             });
             imported++;
+          } else if (isIncome) {
+            if (!r[1] && !r[3]) continue;
+            const nominal = parseRupiahInput(r[3]);
+            if (nominal <= 0) continue;
+            await dbService.add('project_incomes', {
+              projectId,
+              tanggal: r[0] || todayStr(),
+              keterangan: r[1] || 'Termin Kas Masuk',
+              metode: r[2] || 'Transfer Bank',
+              nominal,
+              dicatatOleh: state.currentUser.nama
+            });
+            imported++;
           } else {
             if (!r[2]) continue;
             const qty = Number(r[4]) || 0;
-            const harga = Number(r[6]) || 0;
+            const harga = parseRupiahInput(r[6]);
             const statusBayar = r[7] ? r[7] : 'Tunai';
             const jatuhTempo = statusBayar === 'Tempo' ? (r[8] || '') : '';
             await dbService.add('material_actuals', {
@@ -3518,12 +3583,12 @@
                       <div class="grid grid-cols-2 gap-2">
                         <div class="space-y-1">
                           <label class="text-[10px] font-bold text-slate-400">Lembur (Rp)</label>
-                          <input type="number" min="0" step="5000" value="${draft.lembur}" data-draft-field="lembur" data-draft-key="${key}" class="dark-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
+                          <input type="text" inputmode="numeric" value="${draft.lembur ? formatRupiahDigits(draft.lembur) : '0'}" data-draft-field="lembur" data-draft-key="${key}" class="rupiah-input dark-input w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums" />
                           <input type="text" value="${escapeHtml(draft.ketLembur)}" data-draft-field="ketLembur" data-draft-key="${key}" placeholder="Ket. lembur" class="dark-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
                         </div>
                         <div class="space-y-1">
                           <label class="text-[10px] font-bold text-slate-400">Kasbon (Rp)</label>
-                          <input type="number" min="0" step="5000" value="${draft.kasbon}" data-draft-field="kasbon" data-draft-key="${key}" class="dark-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
+                          <input type="text" inputmode="numeric" value="${draft.kasbon ? formatRupiahDigits(draft.kasbon) : '0'}" data-draft-field="kasbon" data-draft-key="${key}" class="rupiah-input dark-input w-full px-2.5 py-1.5 rounded-lg text-xs tabular-nums" />
                           <input type="text" value="${escapeHtml(draft.ketKasbon)}" data-draft-field="ketKasbon" data-draft-key="${key}" placeholder="Ket. kasbon" class="dark-input w-full px-2.5 py-1.5 rounded-lg text-xs" />
                         </div>
                       </div>
@@ -3572,11 +3637,11 @@
                             }).join('')}
                             <td class="px-2 py-3 text-center font-extrabold text-sky-400 tabular-nums draft-total-days">${totalHari}</td>
                             <td class="px-2 py-2.5 space-y-1">
-                              <input type="number" min="0" step="5000" value="${draft.lembur}" data-draft-field="lembur" data-draft-key="${key}" placeholder="Rp Lembur" class="dark-input w-full px-2 py-1 rounded-lg text-xs" />
+                              <input type="text" inputmode="numeric" value="${draft.lembur ? formatRupiahDigits(draft.lembur) : '0'}" data-draft-field="lembur" data-draft-key="${key}" placeholder="Rp Lembur" class="rupiah-input dark-input w-full px-2 py-1 rounded-lg text-xs tabular-nums" />
                               <input type="text" value="${escapeHtml(draft.ketLembur)}" data-draft-field="ketLembur" data-draft-key="${key}" placeholder="Ket. lembur" class="dark-input w-full px-2 py-1 rounded-lg text-[11px]" />
                             </td>
                             <td class="px-2 py-2.5 space-y-1">
-                              <input type="number" min="0" step="5000" value="${draft.kasbon}" data-draft-field="kasbon" data-draft-key="${key}" placeholder="Rp Kasbon" class="dark-input w-full px-2 py-1 rounded-lg text-xs" />
+                              <input type="text" inputmode="numeric" value="${draft.kasbon ? formatRupiahDigits(draft.kasbon) : '0'}" data-draft-field="kasbon" data-draft-key="${key}" placeholder="Rp Kasbon" class="rupiah-input dark-input w-full px-2 py-1 rounded-lg text-xs tabular-nums" />
                               <input type="text" value="${escapeHtml(draft.ketKasbon)}" data-draft-field="ketKasbon" data-draft-key="${key}" placeholder="Ket. kasbon" class="dark-input w-full px-2 py-1 rounded-lg text-[11px]" />
                             </td>
                             <td class="px-3 py-3 text-right whitespace-nowrap">
@@ -3639,14 +3704,15 @@
           });
         });
 
-        // Sync lembur/kasbon inputs to draft state
+        // Bind Rupiah auto-dots & sync lembur/kasbon inputs to draft state
+        bindRupiahInputs(container);
         container.querySelectorAll('[data-draft-field]').forEach(inp => {
           inp.addEventListener('input', () => {
             const key = inp.dataset.draftKey;
             const field = inp.dataset.draftField;
             const draft = state.attendanceDrafts[key];
             if (!draft) return;
-            const val = (field === 'lembur' || field === 'kasbon') ? (Number(inp.value) || 0) : inp.value;
+            const val = (field === 'lembur' || field === 'kasbon') ? parseRupiahInput(inp.value) : inp.value;
             draft[field] = val;
             container.querySelectorAll(`[data-draft-key="${key}"][data-draft-field="${field}"]`).forEach(other => {
               if (other !== inp) other.value = inp.value;
@@ -3734,7 +3800,10 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-300 mb-1">Nominal Pembayaran (Rp)</label>
-            <input type="number" min="1000" step="50000" id="bor-nom" required value="${existing?.nominal || ''}" placeholder="15000000" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+              <input type="text" inputmode="numeric" id="bor-nom" required value="${existing?.nominal ? formatRupiahDigits(existing.nominal) : ''}" placeholder="15.000.000" class="rupiah-input dark-input w-full pl-10 pr-3.5 py-2 rounded-xl text-sm tabular-nums" />
+            </div>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" id="cancel-bor" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
@@ -3745,11 +3814,13 @@
       document.getElementById('cancel-bor').onclick = closeModal;
       document.getElementById('modal-bor-form').onsubmit = async (e) => {
         e.preventDefault();
+        const nominal = parseRupiahInput(document.getElementById('bor-nom').value);
+        if (nominal <= 0) { showToast('Nominal borongan harus lebih dari Rp 0.', 'error'); return; }
         const payload = {
           projectId,
           tanggal: document.getElementById('bor-tgl').value,
           keterangan: document.getElementById('bor-ket').value.trim(),
-          nominal: Number(document.getElementById('bor-nom').value) || 0,
+          nominal,
           dicatatOleh: state.currentUser.nama
         };
         if (existing) {
@@ -4434,7 +4505,10 @@
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Tarif Harian (Rp)</label>
-              <input type="number" min="0" step="5000" id="wrk-tarif" required value="${existing?.tarifHarian || ''}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                <input type="text" inputmode="numeric" id="wrk-tarif" required value="${existing?.tarifHarian ? formatRupiahDigits(existing.tarifHarian) : ''}" placeholder="150.000" class="rupiah-input dark-input w-full pl-9 pr-3 py-2 rounded-xl text-sm tabular-nums" />
+              </div>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">No. WhatsApp (Opsional)</label>
@@ -4461,7 +4535,7 @@
           nama: document.getElementById('wrk-nama').value.trim(),
           jabatan: document.getElementById('wrk-jabatan').value.trim(),
           kelompok: document.getElementById('wrk-kelompok').value.trim(),
-          tarifHarian: Number(document.getElementById('wrk-tarif').value),
+          tarifHarian: parseRupiahInput(document.getElementById('wrk-tarif').value),
           noHp: document.getElementById('wrk-hp').value.trim(),
           status: document.getElementById('wrk-status').value
         };
