@@ -472,7 +472,7 @@
             </div>
             <div>
               <div class="text-xs sm:text-sm font-bold text-white">Field Progress &amp; Log</div>
-              <p class="text-[11px] text-slate-400 mt-0.5">Laporan harian, cuaca, progres fisik % &amp; absen Senin–Sabtu.</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Laporan harian, cuaca, progres fisik % &amp; absen Minggu–Sabtu.</p>
             </div>
           </div>
           <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
@@ -651,7 +651,7 @@
     }
 
     // =========================================================================
-    // 3. TANGGAL & PEKAN HELPERS (SENIN - SABTU)
+    // 3. TANGGAL & PEKAN HELPERS (MINGGU - SABTU)
     // =========================================================================
     const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const todayStr = () => fmtDate(new Date());
@@ -666,18 +666,19 @@
 
     const getWeekDaysFromSaturday = (satStr) => {
       const sat = new Date(satStr + 'T00:00:00');
-      const labels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+      const labels = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
       const days = [];
-      for (let i = 5; i >= 0; i--) {
+      for (let i = 6; i >= 0; i--) {
         const d = new Date(sat);
         d.setDate(sat.getDate() - i);
         days.push({
           date: fmtDate(d),
-          label: labels[5 - i],
+          label: labels[6 - i],
+          isSunday: i === 6,
           shortDate: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`
         });
       }
-      return { start: days[0].date, end: days[5].date, days };
+      return { start: days[0].date, end: days[6].date, days };
     };
 
     // =========================================================================
@@ -747,8 +748,8 @@
       const sampleDays1 = {};
       const sampleDays2 = {};
       week.days.forEach((d, idx) => {
-        sampleDays1[d.date] = idx < 5 ? 1 : 0.5;
-        sampleDays2[d.date] = idx < 4 ? 1 : 0;
+        sampleDays1[d.date] = idx === 0 ? 0 : (idx < 6 ? 1 : 0.5);
+        sampleDays2[d.date] = idx === 0 ? 1 : (idx <= 3 ? 1 : 0);
       });
       state.data.attendances = [
         { id: 'att1', projectId: 'prj1', workerId: 'wrk1', namaTukang: 'Pak Slamet', periodeMulai: week.start, periodeAkhir: week.end, days: sampleDays1, totalHari: 5.5, lembur: 50000, ketLembur: 'Cor sloof', kasbon: 100000, ketKasbon: 'Rabu sore', dicatatOleh: 'Budi Santoso' },
@@ -2890,7 +2891,7 @@
             <p class="text-xs sm:text-sm text-slate-400">
               ${isBorongan
                 ? 'Proyek ini menggunakan sistem Borongan. Input langsung nominal Rupiah tenaga.'
-                : `Kolom pekan Senin–Sabtu (${week.start} s/d ${week.end}) untuk gajian Sabtu Sore.`}
+                : `Kolom pekan Minggu–Sabtu (${week.start} s/d ${week.end}) untuk gajian Sabtu Sore.`}
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -3005,13 +3006,13 @@
                         </div>
                       </div>
 
-                      <div class="grid grid-cols-6 gap-1.5">
+                      <div class="grid grid-cols-7 gap-1">
                         ${week.days.map(d => {
                           const v = Number(draft.days[d.date] || 0);
                           const cls = v === 1 ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50' : (v === 0.5 ? 'bg-amber-500/25 text-amber-300 border-amber-400/50' : 'bg-slate-900/80 text-slate-400 border-slate-700');
                           return `
                             <button type="button" data-draft-key="${key}" data-day-btn="${d.date}" class="day-toggle-btn flex flex-col items-center justify-center py-2 rounded-xl border transition ${cls}">
-                              <span class="text-[10px] font-semibold opacity-80">${d.label}</span>
+                              <span class="text-[10px] font-semibold ${d.isSunday ? 'text-rose-400' : 'opacity-80'}">${d.label}</span>
                               <span class="text-xs font-extrabold mt-0.5 day-val-text">${v}</span>
                             </button>
                           `;
@@ -3046,7 +3047,7 @@
                     <thead>
                       <tr class="bg-slate-900/70 text-[11px] font-bold text-slate-400 uppercase">
                         <th class="px-3 py-3 min-w-[150px]">Tukang &amp; Kelompok</th>
-                        ${week.days.map(d => `<th class="px-1.5 py-3 text-center">${d.label}<div class="text-[9px] font-normal text-slate-500">${d.shortDate}</div></th>`).join('')}
+                        ${week.days.map(d => `<th class="px-1.5 py-3 text-center ${d.isSunday ? 'text-rose-400' : ''}">${d.label}<div class="text-[9px] font-normal text-slate-500">${d.shortDate}</div></th>`).join('')}
                         <th class="px-2 py-3 text-center">Jml</th>
                         <th class="px-2 py-3 min-w-[130px]">Lembur (Rp &amp; Ket)</th>
                         <th class="px-2 py-3 min-w-[130px]">Kasbon (Rp &amp; Ket)</th>
@@ -3314,7 +3315,7 @@
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
           <div>
             <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Penggajian Mingguan (Sabtu Sore)</h2>
-            <p class="text-xs sm:text-sm text-slate-400">Rekap otomatis Senin–Sabtu (${week.start} s/d ${week.end}).</p>
+            <p class="text-xs sm:text-sm text-slate-400">Rekap otomatis Minggu–Sabtu (${week.start} s/d ${week.end}).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="pay-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold w-full sm:w-auto">
