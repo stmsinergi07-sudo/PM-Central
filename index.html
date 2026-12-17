@@ -1551,7 +1551,7 @@
 
     const completeLogin = async (userObj) => {
       state.currentUser = userObj;
-      state.activeMenu = 'dashboard';
+      state.activeMenu = isAsisten() ? 'projects' : 'dashboard';
       const accProjects = getAccessibleProjects();
       const firstId = accProjects[0]?.id || '';
       state.selectedProjectId = 'all';
@@ -1607,12 +1607,15 @@
     // 8. NAVIGASI (SIDEBAR DESKTOP & FLOATING BOTTOM NAV MOBILE)
     // =========================================================================
     const getVisibleMenus = () => {
-      const menus = [
-        { id: 'dashboard', label: 'Dashboard', short: 'Beranda', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>' },
+      const menus = [];
+      if (!isAsisten()) {
+        menus.push({ id: 'dashboard', label: 'Dashboard', short: 'Beranda', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>' });
+      }
+      menus.push(
         { id: 'projects', label: 'Proyek & Harian', short: 'Proyek', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5"/>' },
         { id: 'materials', label: 'Monitoring Bahan', short: 'Bahan', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/>' },
         { id: 'attendance', label: 'Absensi & Tenaga', short: 'Tenaga', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>' }
-      ];
+      );
       if (isAdmin() || isPelaksana()) {
         menus.push({ id: 'payroll', label: 'Penggajian Sabtu', short: 'Gaji', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/>' });
       }
@@ -1662,6 +1665,10 @@
     };
 
     const renderCurrentPage = () => {
+      if (state.activeMenu === 'dashboard' && isAsisten()) {
+        state.activeMenu = 'projects';
+        renderNavigation();
+      }
       const container = document.getElementById('page-container');
       switch (state.activeMenu) {
         case 'dashboard': renderDashboard(container); break;
@@ -1670,7 +1677,7 @@
         case 'attendance': renderAttendance(container); break;
         case 'payroll': renderPayroll(container); break;
         case 'master': renderMasterData(container); break;
-        default: renderDashboard(container);
+        default: isAsisten() ? renderProjects(container) : renderDashboard(container);
       }
       updateNotificationUI();
     };
@@ -1679,6 +1686,11 @@
     // MENU 1: DASHBOARD RINGKASAN (COMMAND CENTER)
     // =========================================================================
     const renderDashboard = (container) => {
+      if (isAsisten()) {
+        state.activeMenu = 'projects';
+        renderProjects(container);
+        return;
+      }
       const projects = getAccessibleProjects();
       const filterId = state.selectedProjectId;
       const targetProjects = filterId === 'all' ? projects : projects.filter(p => p.id === filterId);
