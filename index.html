@@ -2,7 +2,7 @@
 <html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" id="meta-theme-color" content="#070D1F" />
   <title>PM Central — Construction Command Center</title>
 
@@ -54,10 +54,24 @@
       --donut-track: rgba(148, 163, 184, 0.16);
     }
 
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
     /* Full-page wrapper bersih agar menutupi elemen bawaan Blogger jika di-embed */
     #app-root {
       position: fixed;
-      inset: 0;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
       z-index: 9999;
       background-color: var(--bg-deep);
       background-image:
@@ -250,11 +264,19 @@
       }
       #main-content-area {
         margin-left: 0;
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
         padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
       }
-      /* Prevent iOS Safari zoom on input focus */
+      #page-container {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
+      }
       input, select, textarea {
-        font-size: 16px !important;
+        max-width: 100%;
+        min-width: 0;
       }
     }
 
@@ -331,7 +353,7 @@
     <div id="toast-container" class="fixed top-4 right-4 z-[10050] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
 
     <!-- Custom Confirm Modal -->
-    <div id="confirm-modal" class="hidden fixed inset-0 z-[10040] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="confirm-modal" style="top:0;right:0;bottom:0;left:0;" class="hidden fixed inset-0 z-[10040] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="glass-card rounded-2xl max-w-sm w-full p-6">
         <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Konfirmasi</h3>
         <p id="confirm-message" class="text-sm text-slate-300 mb-6">Apakah Anda yakin?</p>
@@ -343,7 +365,7 @@
     </div>
 
     <!-- Generic Form Modal -->
-    <div id="form-modal" class="hidden fixed inset-0 z-[10030] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="form-modal" style="top:0;right:0;bottom:0;left:0;" class="hidden fixed inset-0 z-[10030] bg-slate-950/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div id="form-modal-box" class="glass-card rounded-t-3xl sm:rounded-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden">
         <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/60">
           <h3 id="form-modal-title" class="text-base font-bold text-white">Form</h3>
@@ -360,7 +382,7 @@
       <!-- Top Bar (Prominent PM Central Logo + Theme Toggle) -->
       <header class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-3 py-2 mb-4 sm:mb-6">
         <div class="flex items-center gap-3 shrink-0">
-          <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-16 sm:h-20 md:h-24 w-auto max-w-[340px] object-contain drop-shadow-[0_6px_18px_rgba(59,130,246,0.3)]" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+          <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-14 sm:h-20 md:h-24 w-auto max-w-[220px] sm:max-w-[340px] object-contain drop-shadow-[0_6px_18px_rgba(59,130,246,0.3)]" onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
           <div style="display:none" class="items-center gap-1.5">
             <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">PM</span>
             <span class="text-2xl sm:text-3xl font-extrabold tracking-tight text-amber-400">Central</span>
@@ -383,7 +405,7 @@
           <div class="pointer-events-none absolute -bottom-16 -left-16 w-56 h-56 rounded-full bg-amber-500/10 blur-3xl"></div>
           <div class="relative z-10 w-full flex flex-col items-center lg:items-start">
             <div class="mb-4 sm:mb-5 w-full flex justify-center lg:justify-start">
-              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-32 sm:h-44 md:h-48 lg:h-56 xl:h-64 w-auto max-w-full object-contain drop-shadow-[0_10px_30px_rgba(59,130,246,0.28)]" onerror="this.style.display='none';" />
+              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-28 sm:h-44 md:h-48 lg:h-56 xl:h-64 w-auto max-w-full object-contain drop-shadow-[0_10px_30px_rgba(59,130,246,0.28)]" onerror="this.style.display='none';" />
             </div>
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white leading-[1.15] tracking-tight">
               Every Construction Project.<br/>
@@ -456,7 +478,7 @@
         </div>
 
         <!-- Block 3: Feature Highlights (3rd on Mobile, Bottom-Left on Desktop) -->
-        <div class="lg:col-span-7 lg:col-start-1 lg:row-start-2 grid grid-cols-2 gap-3">
+        <div class="lg:col-span-7 lg:col-start-1 lg:row-start-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="glass-card rounded-2xl p-4 flex items-start gap-3">
             <div class="w-9 h-9 rounded-xl bg-blue-500/15 border border-blue-400/30 text-sky-400 flex items-center justify-center shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
@@ -562,26 +584,26 @@
         </div>
 
         <!-- Mobile Top Header (< 768px) -->
-        <header class="md:hidden sticky top-0 z-20 glass-nav border-b border-blue-500/20 px-3.5 py-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-10 w-auto max-w-[115px] object-contain shrink-0" onerror="this.style.display='none';" />
-              <div class="logo-divider h-7 w-px bg-slate-600/40 shrink-0"></div>
-              <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-10 w-auto max-w-[115px] object-contain shrink-0" onerror="this.style.display='none';" />
+        <header class="md:hidden sticky top-0 z-20 glass-nav border-b border-blue-500/20 px-3 py-2">
+          <div class="flex items-center justify-between gap-1.5">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <img src="https://iili.io/oAgl4TP.png" alt="Logo Perusahaan" class="h-8 w-auto max-w-[76px] object-contain shrink-0" onerror="this.style.display='none';" />
+              <div class="logo-divider h-6 w-px bg-slate-600/40 shrink-0"></div>
+              <img src="https://iili.io/oASDQkJ.png" alt="PM Central" class="h-8 w-auto max-w-[84px] object-contain shrink-0" onerror="this.style.display='none';" />
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" id="btn-sync-mobile" class="p-2 rounded-xl glass-inner text-emerald-400" title="Refresh &amp; Sinkron Data" aria-label="Sinkron Data">
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" id="btn-sync-mobile" class="p-1.5 rounded-xl glass-inner text-emerald-400" title="Refresh &amp; Sinkron Data" aria-label="Sinkron Data">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
               </button>
-              <button type="button" id="btn-theme-mobile" class="p-2 rounded-xl glass-inner text-slate-300" title="Ganti Tema" aria-label="Ganti Mode Gelap atau Terang"></button>
+              <button type="button" id="btn-theme-mobile" class="p-1.5 rounded-xl glass-inner text-slate-300" title="Ganti Tema" aria-label="Ganti Mode Gelap atau Terang"></button>
               <div class="relative">
-                <button id="btn-notif-mobile" class="relative p-2 rounded-xl glass-inner text-slate-300" aria-label="Notifikasi">
+                <button id="btn-notif-mobile" class="relative p-1.5 rounded-xl glass-inner text-slate-300" aria-label="Notifikasi">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
                   <span id="notif-badge-mobile" class="hidden absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-orange-500 text-slate-950 text-[9px] font-extrabold flex items-center justify-center">0</span>
                 </button>
                 <div id="notif-popover-mobile" class="hidden fixed left-3 right-3 top-20 glass-card rounded-2xl p-3 z-40 shadow-2xl"></div>
               </div>
-              <button id="btn-logout-mobile" class="p-2 rounded-xl text-rose-300 bg-rose-500/15 border border-rose-500/25" aria-label="Keluar">
+              <button id="btn-logout-mobile" class="p-1.5 rounded-xl text-rose-300 bg-rose-500/15 border border-rose-500/25" aria-label="Keluar">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
               </button>
             </div>
@@ -1808,49 +1830,49 @@
         ${!isAsisten() ? `
           <!-- 4 KPI Cards -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-            <div class="glass-card rounded-2xl p-4 sm:p-5">
-              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1">Total Nilai Proyek</p>
-              <p class="text-base sm:text-xl font-extrabold text-white tabular-nums truncate">${formatIDR(sumNilai)}</p>
-              <p class="text-[11px] text-sky-400 font-semibold mt-1">${targetProjects.length} proyek terpilih</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-5 min-w-0">
+              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1 truncate">Total Nilai Proyek</p>
+              <p class="text-sm sm:text-xl font-extrabold text-white tabular-nums truncate">${formatIDR(sumNilai)}</p>
+              <p class="text-[11px] text-sky-400 font-semibold mt-1 truncate">${targetProjects.length} proyek terpilih</p>
             </div>
-            <div class="glass-card rounded-2xl p-4 sm:p-5">
-              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1">Total Uang Keluar</p>
-              <p class="text-base sm:text-xl font-extrabold tabular-nums truncate ${pctKeluarTotal > 100 ? 'text-rose-400' : 'text-amber-400'}">${formatIDR(sumKeluar)}</p>
-              <p class="text-[11px] font-bold mt-1 ${pctKeluarTotal > 100 ? 'text-rose-400' : 'text-amber-300'}">${pctKeluarTotal.toFixed(1)}% dari Nilai Proyek</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-5 min-w-0">
+              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1 truncate">Total Uang Keluar</p>
+              <p class="text-sm sm:text-xl font-extrabold tabular-nums truncate ${pctKeluarTotal > 100 ? 'text-rose-400' : 'text-amber-400'}">${formatIDR(sumKeluar)}</p>
+              <p class="text-[11px] font-bold mt-1 truncate ${pctKeluarTotal > 100 ? 'text-rose-400' : 'text-amber-300'}">${pctKeluarTotal.toFixed(1)}% dari Nilai Proyek</p>
             </div>
-            <div class="glass-card rounded-2xl p-4 sm:p-5">
-              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1">Pengeluaran Bahan</p>
-              <p class="text-base sm:text-xl font-extrabold text-emerald-400 tabular-nums truncate">${formatIDR(sumBahan)}</p>
-              <p class="text-[11px] text-slate-400 mt-1">${pctBahanTotal.toFixed(1)}% dari Nilai Proyek</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-5 min-w-0">
+              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1 truncate">Pengeluaran Bahan</p>
+              <p class="text-sm sm:text-xl font-extrabold text-emerald-400 tabular-nums truncate">${formatIDR(sumBahan)}</p>
+              <p class="text-[11px] text-slate-400 mt-1 truncate">${pctBahanTotal.toFixed(1)}% dari Nilai Proyek</p>
             </div>
-            <div class="glass-card rounded-2xl p-4 sm:p-5">
-              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1">Pengeluaran Tenaga</p>
-              <p class="text-base sm:text-xl font-extrabold text-sky-400 tabular-nums truncate">${formatIDR(sumTenaga)}</p>
-              <p class="text-[11px] text-slate-400 mt-1">${pctTenagaTotal.toFixed(1)}% dari Nilai Proyek</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-5 min-w-0">
+              <p class="text-[11px] sm:text-xs font-semibold text-slate-400 mb-1 truncate">Pengeluaran Tenaga</p>
+              <p class="text-sm sm:text-xl font-extrabold text-sky-400 tabular-nums truncate">${formatIDR(sumTenaga)}</p>
+              <p class="text-[11px] text-slate-400 mt-1 truncate">${pctTenagaTotal.toFixed(1)}% dari Nilai Proyek</p>
             </div>
           </div>
 
           <!-- Cashflow Termin Klien & Hutang Nota Tempo -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-            <div class="glass-card rounded-2xl p-4">
-              <p class="text-[11px] font-semibold text-slate-400 mb-1">Kas Masuk (Termin Klien)</p>
-              <p class="text-sm sm:text-lg font-extrabold text-sky-300 tabular-nums truncate">${formatIDR(sumMasuk)}</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">${pctMasukTotal.toFixed(1)}% dari Kontrak</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 min-w-0">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1 truncate">Kas Masuk (Termin)</p>
+              <p class="text-xs sm:text-lg font-extrabold text-sky-300 tabular-nums truncate">${formatIDR(sumMasuk)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${pctMasukTotal.toFixed(1)}% dari Kontrak</p>
             </div>
-            <div class="glass-card rounded-2xl p-4">
-              <p class="text-[11px] font-semibold text-slate-400 mb-1">Saldo Kas Proyek (Masuk - Keluar)</p>
-              <p class="text-sm sm:text-lg font-extrabold tabular-nums truncate ${sumSaldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(sumSaldoKas)}</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">${sumSaldoKas < 0 ? 'Defisit kas berjalan' : 'Kas tersedia'}</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 min-w-0">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1 truncate">Saldo Kas Proyek</p>
+              <p class="text-xs sm:text-lg font-extrabold tabular-nums truncate ${sumSaldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(sumSaldoKas)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">${sumSaldoKas < 0 ? 'Defisit kas berjalan' : 'Kas tersedia'}</p>
             </div>
-            <div class="glass-card rounded-2xl p-4">
-              <p class="text-[11px] font-semibold text-slate-400 mb-1">Sisa Tagihan Klien</p>
-              <p class="text-sm sm:text-lg font-extrabold text-white tabular-nums truncate">${formatIDR(sumSisaTagihan)}</p>
-              <p class="text-[11px] text-slate-400 mt-0.5">Belum ditagih/masuk</p>
+            <div class="glass-card rounded-2xl p-3.5 sm:p-4 min-w-0">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1 truncate">Sisa Tagihan Klien</p>
+              <p class="text-xs sm:text-lg font-extrabold text-white tabular-nums truncate">${formatIDR(sumSisaTagihan)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5 truncate">Belum ditagih/masuk</p>
             </div>
-            <button type="button" id="btn-dash-tempo" class="glass-card rounded-2xl p-4 text-left hover:border-amber-400/50 transition">
-              <p class="text-[11px] font-semibold text-slate-400 mb-1">Hutang Toko (Nota Tempo)</p>
-              <p class="text-sm sm:text-lg font-extrabold tabular-nums truncate ${totalHutangTempo > 0 ? 'text-amber-400' : 'text-emerald-400'}">${formatIDR(totalHutangTempo)}</p>
-              <p class="text-[11px] text-sky-400 mt-0.5">${tempoActuals.length} nota belum lunas &rarr;</p>
+            <button type="button" id="btn-dash-tempo" class="glass-card rounded-2xl p-3.5 sm:p-4 min-w-0 text-left hover:border-amber-400/50 transition">
+              <p class="text-[11px] font-semibold text-slate-400 mb-1 truncate">Hutang Nota Tempo</p>
+              <p class="text-xs sm:text-lg font-extrabold tabular-nums truncate ${totalHutangTempo > 0 ? 'text-amber-400' : 'text-emerald-400'}">${formatIDR(totalHutangTempo)}</p>
+              <p class="text-[11px] text-sky-400 mt-0.5 truncate">${tempoActuals.length} nota belum lunas &rarr;</p>
             </button>
           </div>
 
@@ -2207,7 +2229,7 @@
           <div class="glass-card rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="text-xs text-slate-300">Pilih proyek untuk memantau termin pembayaran klien &amp; saldo kas proyek:</div>
             <div class="flex flex-wrap items-center gap-2">
-              <select id="inc-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold">
+              <select id="inc-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
                 ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
               </select>
               ${pid ? `<button id="btn-exp-inc-csv" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold">Export CSV</button>` : ''}
@@ -2333,7 +2355,7 @@
         subEl.innerHTML = `
           <div class="glass-card rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="text-xs text-slate-300">Pilih proyek untuk melihat atau mencatat laporan harian lapangan:</div>
-            <select id="log-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold">
+            <select id="log-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
               ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
             </select>
           </div>
@@ -2392,7 +2414,7 @@
     const openIncomeModal = (projectId, existing = null) => {
       openModal(existing ? 'Edit Termin / Kas Masuk' : 'Catat Termin / Kas Masuk Klien', `
         <form id="modal-inc-form" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Terima</label>
               <input type="date" id="inc-tgl" required value="${escapeHtml(existing?.tanggal || todayStr())}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
@@ -2475,7 +2497,7 @@
               </select>
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Mulai</label>
               <input type="date" id="prj-mulai" required value="${escapeHtml(existing?.tanggalMulai || todayStr())}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
@@ -2534,7 +2556,7 @@
       const proj = state.data.projects.find(p => p.id === projectId);
       openModal(existing ? 'Edit Laporan Harian' : 'Catat Laporan Harian Lapangan', `
         <form id="modal-log-form" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal</label>
               <input type="date" id="log-tgl" required value="${escapeHtml(existing?.tanggal || todayStr())}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
@@ -2660,7 +2682,7 @@
             <p class="text-xs sm:text-sm text-slate-400">Belanja bahan multi-item per nota, filter kategori &amp; komparasi rencana.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="mat-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold w-full sm:w-auto">
+            <select id="mat-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
               ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
             </select>
             ${canManagePlan && pid ? `<button id="btn-add-plan" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold">+ Rencana</button>` : ''}
@@ -3105,7 +3127,7 @@
               <input type="text" inputmode="numeric" id="eact-harga" required value="${formatRupiahDigits(existing.hargaSatuan ?? 0)}" class="rupiah-input dark-input w-full px-3 py-2 rounded-xl text-sm tabular-nums" />
             </div>
           </div>
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-300 mb-1">Status Pembayaran</label>
               <select id="eact-status" class="dark-input w-full px-3 py-2 rounded-xl text-sm">
@@ -3468,7 +3490,7 @@
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="att-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold w-full sm:w-auto">
+            <select id="att-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
               ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)} (${escapeHtml(p.sistemTenaga || 'Harian')})</option>`).join('')}
             </select>
             ${!isBorongan && pid ? `
@@ -3584,7 +3606,7 @@
                           const v = Number(draft.days[d.date] || 0);
                           const cls = v === 1 ? 'bg-emerald-500/25 text-emerald-300 border-emerald-400/50' : (v === 0.5 ? 'bg-amber-500/25 text-amber-300 border-amber-400/50' : 'bg-slate-900/80 text-slate-400 border-slate-700');
                           return `
-                            <button type="button" data-draft-key="${key}" data-day-btn="${d.date}" class="day-toggle-btn flex flex-col items-center justify-center py-2 rounded-xl border transition ${cls}">
+                            <button type="button" data-draft-key="${key}" data-day-btn="${d.date}" class="day-toggle-btn flex flex-col items-center justify-center py-1.5 px-0.5 rounded-xl border transition ${cls}">
                               <span class="text-[10px] font-semibold ${d.isSunday ? 'text-rose-400' : 'opacity-80'}">${d.label}</span>
                               <span class="text-xs font-extrabold mt-0.5 day-val-text">${v}</span>
                             </button>
@@ -3899,7 +3921,7 @@
             <p class="text-xs sm:text-sm text-slate-400">Rekap otomatis Minggu–Sabtu (${week.start} s/d ${week.end}).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="pay-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold w-full sm:w-auto">
+            <select id="pay-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
               ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
             </select>
             <input type="date" id="pay-sat-select" value="${sat}" title="Pilih Tanggal Hari Sabtu" class="dark-input px-3 py-2 rounded-xl text-sm font-semibold" />
