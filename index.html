@@ -719,9 +719,10 @@
       theme: 'dark',
       activeMenu: 'dashboard',
       selectedProjectId: 'all',
-      projectSubTab: 'list', // 'list' | 'logs' | 'incomes'
+      projectSubTab: 'list', // 'list' | 'logs' | 'incomes' | 'petty'
       logProjectId: '',
       incomeProjectId: '',
+      pettyProjectId: '',
       materialProjectId: '',
       materialSearch: '',
       materialCatFilter: 'all',
@@ -747,7 +748,8 @@
         labor_borongan: [],
         payroll_records: [],
         site_logs: [],
-        project_incomes: []
+        project_incomes: [],
+        petty_cash_topups: []
       }
     };
 
@@ -801,6 +803,9 @@
         { id: 'inc1', projectId: 'prj1', tanggal: '2026-01-15', keterangan: 'DP & Termin 1 (30%)', nominal: 75000000, metode: 'Transfer Bank', dicatatOleh: 'Administrator' },
         { id: 'inc2', projectId: 'prj2', tanggal: '2026-02-05', keterangan: 'DP Awal Pekerjaan Ruko', nominal: 36000000, metode: 'Transfer Bank', dicatatOleh: 'Administrator' }
       ];
+      state.data.petty_cash_topups = [
+        { id: 'pty1', projectId: 'prj1', asistenId: 'usr2', asistenNama: 'Agus Pratama', tanggal: tdy, nominal: 400000, metode: 'Tunai', keterangan: 'Uang pegangan belanja minor pekan 1', diberikanOleh: 'Budi Santoso' }
+      ];
       state.data.payroll_records = [];
     }
 
@@ -810,7 +815,7 @@
     const ALL_COLLECTIONS = [
       'projects', 'users', 'material_categories', 'material_plans',
       'material_actuals', 'workers', 'attendances', 'labor_borongan',
-      'payroll_records', 'site_logs', 'project_incomes'
+      'payroll_records', 'site_logs', 'project_incomes', 'petty_cash_topups'
     ];
     let syncUnsubscribers = [];
     let syncRenderTimer = null;
@@ -1050,7 +1055,64 @@
       `;
     };
 
-    // Hitung Realisasi Biaya Proyek
+    // Helpers Saldo Pegangan Asisten Pengawas (Kas Kecil Lapangan)
+    const getProjectAssistants = (projectId) => {
+      return state.data.users.filter(u =>
+        u.role === 'asisten_pelaksana' &&
+        u.status === 'Aktif' &&
+        (u.assignedProjectIds || []).includes(projectId)
+      );
+    };
+
+    const getAssistantName = (asistenId, fallback = '-') => {
+      const u = state.data.users.find(x => x.id === asistenId);
+      if (u?.nama) return u.nama;
+      const top = state.data.petty_cash_topups.find(t => t.asistenId === asistenId && t.asistenNama);
+      return top?.asistenNama || fallback;
+    };
+
+    const calcAssistantPettySummary = (projectId, asistenId) => {
+      const topups = state.data.petty_cash_topups.filter(t => t.projectId === projectId && t.asistenId === asistenId);
+      const totalTopup = topups.reduce((s, t) => s + Number(t.nominal || 0), 0);
+      const expenses = state.data.material_actuals.filter(a =>
+        a.projectId === projectId &&
+        a.sumberDana === 'pegangan_asisten' &&
+        a.asistenId === asistenId
+      );
+      const totalTerpakai = expenses
+        .filter(a => (a.statusBayar || 'Tunai') !== 'Tempo')
+        .reduce((s, a) => s + Number(a.totalHarga || 0), 0);
+      const totalTempo = expenses
+        .filter(a => a.statusBayar === 'Tempo')
+        .reduce((s, a) => s + Number(a.totalHarga || 0), 0);
+      const sisaSaldo = totalTopup - totalTerpakai;
+      const pctSisa = totalTopup > 0 ? ((sisaSaldo / totalTopup) * 100) : (sisaSaldo < 0 ? -100 : 100);
+      let status = 'aman';
+      if ((totalTopup > 0 || totalTerpakai > 0) && sisaSaldo <= 0) status = 'minus';
+      else if (totalTopup > 0 && (pctSisa <= 20 || sisaSaldo <= 500000)) status = 'menipis';
+      return {
+        asistenId,
+        nama: getAssistantName(asistenId, 'Asisten'),
+        topups,
+        expenses,
+        totalTopup,
+        totalTerpakai,
+        totalTempo,
+        sisaSaldo,
+        pctSisa,
+        status
+      };
+    };
+
+    const getProjectPettySummaries = (projectId) => {
+      const idSet = new Set();
+      getProjectAssistants(projectId).forEach(u => idSet.add(u.id));
+      state.data.petty_cash_topups.filter(t => t.projectId === projectId && t.asistenId).forEach(t => idSet.add(t.asistenId));
+      state.data.material_actuals.filter(a => a.projectId === projectId && a.sumberDana === 'pegangan_asisten' && a.asistenId).forEach(a => idSet.add(a.asistenId));
+      return Array.from(idSet).map(aid => calcAssistantPettySummary(projectId, aid));
+    };
+
+    // Hitung Realisasi Biaya Proyek (Tanpa Double-Counting Uang Pegangan)
     const calcProjectFinance = (project) => {
       const nilaiProyek = Number(project.nilaiProyek || 0);
       const actuals = state.data.material_actuals.filter(a => a.projectId === project.id);
@@ -1070,18 +1132,28 @@
         });
       }
 
+      // Saldo pegangan yang masih di tangan asisten dihitung sebagai reservasi keluar dari kontrak
+      const totalTopupPegangan = state.data.petty_cash_topups
+        .filter(t => t.projectId === project.id)
+        .reduce((s, t) => s + Number(t.nominal || 0), 0);
+      const totalBelanjaPegangan = actuals
+        .filter(a => a.sumberDana === 'pegangan_asisten' && (a.statusBayar || 'Tunai') !== 'Tempo')
+        .reduce((s, a) => s + Number(a.totalHarga || 0), 0);
+      const sisaPeganganDitangan = Math.max(0, totalTopupPegangan - totalBelanjaPegangan);
+
       const totalMasuk = state.data.project_incomes
         .filter(i => i.projectId === project.id)
         .reduce((s, i) => s + Number(i.nominal || 0), 0);
-      const totalKeluar = totalBahan + totalTenaga;
+      const totalKeluar = totalBahan + totalTenaga + sisaPeganganDitangan;
       const pctBahan = nilaiProyek > 0 ? ((totalBahan / nilaiProyek) * 100) : 0;
       const pctTenaga = nilaiProyek > 0 ? ((totalTenaga / nilaiProyek) * 100) : 0;
+      const pctPegangan = nilaiProyek > 0 ? ((sisaPeganganDitangan / nilaiProyek) * 100) : 0;
       const pctTotal = nilaiProyek > 0 ? ((totalKeluar / nilaiProyek) * 100) : 0;
       const pctMasuk = nilaiProyek > 0 ? ((totalMasuk / nilaiProyek) * 100) : 0;
       const sisaAnggaran = nilaiProyek - totalKeluar;
       const sisaTagihan = nilaiProyek - totalMasuk;
       const saldoKas = totalMasuk - totalKeluar;
-      return { nilaiProyek, totalBahan, totalTenaga, totalKeluar, totalMasuk, pctBahan, pctTenaga, pctTotal, pctMasuk, sisaAnggaran, sisaTagihan, saldoKas };
+      return { nilaiProyek, totalBahan, totalTenaga, totalTopupPegangan, sisaPeganganDitangan, totalKeluar, totalMasuk, pctBahan, pctTenaga, pctPegangan, pctTotal, pctMasuk, sisaAnggaran, sisaTagihan, saldoKas };
     };
 
     // Notification Center Aggregator
@@ -1160,6 +1232,31 @@
               payFilter: 'Tempo'
             });
           });
+
+        // 5. Saldo Pegangan Asisten Menipis / Habis / Minus
+        projects.forEach(p => {
+          getProjectPettySummaries(p.id).forEach(s => {
+            if (s.status === 'minus') {
+              items.push({
+                type: 'danger',
+                title: `Pegangan Minus/Habis: ${s.nama}`,
+                desc: `${p.namaProyek} • Sisa ${formatIDR(s.sisaSaldo)} (Segera Top-Up!)`,
+                menu: 'projects',
+                subTab: 'petty',
+                projectId: p.id
+              });
+            } else if (s.status === 'menipis') {
+              items.push({
+                type: 'warn',
+                title: `Pegangan Menipis: ${s.nama}`,
+                desc: `${p.namaProyek} • Sisa ${formatIDR(s.sisaSaldo)} (${Math.round(s.pctSisa)}%)`,
+                menu: 'projects',
+                subTab: 'petty',
+                projectId: p.id
+              });
+            }
+          });
+        });
       }
       return items;
     };
@@ -1210,6 +1307,10 @@
               state.materialPayFilter = it.payFilter || 'all';
             }
             if (it.menu === 'payroll' && it.projectId) state.payrollProjectId = it.projectId;
+            if (it.menu === 'projects' && it.subTab === 'petty') {
+              state.projectSubTab = 'petty';
+              if (it.projectId) state.pettyProjectId = it.projectId;
+            }
             if (it.menu === 'dashboard' && it.projectId) state.selectedProjectId = it.projectId;
             state.activeMenu = it.menu;
             renderNavigation();
@@ -1579,6 +1680,7 @@
       state.selectedProjectId = 'all';
       state.logProjectId = firstId;
       state.incomeProjectId = firstId;
+      state.pettyProjectId = firstId;
       state.materialProjectId = firstId;
       state.attendanceProjectId = firstId;
       state.payrollProjectId = firstId;
@@ -1718,17 +1820,24 @@
       const targetProjects = filterId === 'all' ? projects : projects.filter(p => p.id === filterId);
       const targetIds = targetProjects.map(p => p.id);
 
-      let sumNilai = 0, sumBahan = 0, sumTenaga = 0, sumMasuk = 0, sumProgress = 0;
+      let sumNilai = 0, sumBahan = 0, sumTenaga = 0, sumPegangan = 0, sumMasuk = 0, sumProgress = 0;
+      const pettyAlerts = [];
       const projectFinances = targetProjects.map(p => {
         const fin = calcProjectFinance(p);
         sumNilai += fin.nilaiProyek;
         sumBahan += fin.totalBahan;
         sumTenaga += fin.totalTenaga;
+        sumPegangan += fin.sisaPeganganDitangan;
         sumMasuk += fin.totalMasuk;
         sumProgress += Number(p.progressFisik || 0);
+        getProjectPettySummaries(p.id).forEach(s => {
+          if (s.status === 'minus' || s.status === 'menipis') {
+            pettyAlerts.push({ ...s, projectId: p.id, projectName: p.namaProyek });
+          }
+        });
         return { project: p, ...fin };
       });
-      const sumKeluar = sumBahan + sumTenaga;
+      const sumKeluar = sumBahan + sumTenaga + sumPegangan;
       const sumSaldoKas = sumMasuk - sumKeluar;
       const sumSisaTagihan = sumNilai - sumMasuk;
       const pctMasukTotal = sumNilai > 0 ? ((sumMasuk / sumNilai) * 100) : 0;
@@ -1812,6 +1921,17 @@
           by: i.dicatatOleh || '-'
         });
       });
+      state.data.petty_cash_topups.filter(t => targetIds.includes(t.projectId)).forEach(t => {
+        const prj = projects.find(p => p.id === t.projectId);
+        activities.push({
+          date: t.tanggal || '',
+          badge: 'Pegangan',
+          badgeClass: 'bg-cyan-500/20 text-cyan-300',
+          title: `Isi Saldo: ${getAssistantName(t.asistenId, t.asistenNama || 'Asisten')}`,
+          sub: `${prj?.namaProyek || '-'} • ${t.metode || 'Tunai'} • ${formatIDR(t.nominal)}`,
+          by: t.diberikanOleh || '-'
+        });
+      });
       activities.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
       const recentActs = activities.slice(0, 6);
 
@@ -1876,6 +1996,20 @@
             </button>
           </div>
 
+          ${pettyAlerts.length > 0 ? `
+            <div class="mb-6 p-4 rounded-2xl bg-rose-500/10 border border-rose-400/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="space-y-0.5 min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-rose-300">Peringatan Saldo Pegangan Asisten (${pettyAlerts.length})</div>
+                <div class="text-[11px] sm:text-xs text-slate-200 truncate">
+                  ${pettyAlerts.map(a => `${escapeHtml(a.nama)} (${escapeHtml(a.projectName)}): ${formatIDR(a.sisaSaldo)}`).join(' • ')}
+                </div>
+              </div>
+              <button type="button" id="btn-dash-petty" class="keep-white shrink-0 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition">
+                Isi Saldo Sekarang &rarr;
+              </button>
+            </div>
+          ` : ''}
+
           <!-- Visual Gauges & Category Breakdown -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
             <div class="glass-card rounded-2xl p-5 flex flex-col justify-center">
@@ -1917,6 +2051,7 @@
               ${projectFinances.length === 0 ? `<p class="text-sm text-slate-400 text-center py-4">Belum ada proyek.</p>` : projectFinances.map(pf => {
                 const wBahan = Math.min(pf.pctBahan, 100);
                 const wTenaga = Math.min(pf.pctTenaga, Math.max(0, 100 - wBahan));
+                const wPegangan = Math.min(pf.pctPegangan, Math.max(0, 100 - wBahan - wTenaga));
                 const phys = Math.max(0, Math.min(100, Number(pf.project.progressFisik || 0)));
                 return `
                   <div class="p-4 rounded-2xl glass-inner space-y-3">
@@ -1938,10 +2073,12 @@
                       <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden flex">
                         <div class="h-full bg-emerald-500" style="width:${wBahan}%" title="Bahan: ${pf.pctBahan.toFixed(1)}%"></div>
                         <div class="h-full bg-amber-500" style="width:${wTenaga}%" title="Tenaga: ${pf.pctTenaga.toFixed(1)}%"></div>
+                        ${wPegangan > 0 ? `<div class="h-full bg-cyan-400" style="width:${wPegangan}%" title="Pegangan di Tangan: ${pf.pctPegangan.toFixed(1)}%"></div>` : ''}
                       </div>
                       <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-300">
                         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Bahan: <b class="tabular-nums">${formatIDR(pf.totalBahan)}</b> (${pf.pctBahan.toFixed(1)}%)</span>
                         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Tenaga: <b class="tabular-nums">${formatIDR(pf.totalTenaga)}</b> (${pf.pctTenaga.toFixed(1)}%)</span>
+                        ${pf.sisaPeganganDitangan > 0 ? `<span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-400"></span> Pegangan: <b class="tabular-nums text-cyan-300">${formatIDR(pf.sisaPeganganDitangan)}</b></span>` : ''}
                         <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-sky-400"></span> Kas Masuk: <b class="tabular-nums text-sky-300">${formatIDR(pf.totalMasuk)}</b></span>
                         <span class="flex items-center gap-1.5">Saldo Kas: <b class="tabular-nums ${pf.saldoKas < 0 ? 'text-rose-400' : 'text-emerald-400'}">${formatIDR(pf.saldoKas)}</b></span>
                       </div>
@@ -2086,6 +2223,13 @@
         renderNavigation();
         renderCurrentPage();
       });
+      document.getElementById('btn-dash-petty')?.addEventListener('click', () => {
+        if (pettyAlerts[0]?.projectId) state.pettyProjectId = pettyAlerts[0].projectId;
+        state.projectSubTab = 'petty';
+        state.activeMenu = 'projects';
+        renderNavigation();
+        renderCurrentPage();
+      });
     };
 
     // =========================================================================
@@ -2094,21 +2238,24 @@
     const renderProjects = (container) => {
       const projects = getAccessibleProjects();
       const canSeeIncomes = !isAsisten();
+      const canManagePetty = isAdmin() || isPelaksana();
       const subTab = (!canSeeIncomes && state.projectSubTab === 'incomes') ? 'list' : state.projectSubTab;
       if (!state.logProjectId && projects.length > 0) state.logProjectId = projects[0].id;
       if (!state.incomeProjectId && projects.length > 0) state.incomeProjectId = projects[0].id;
+      if (!state.pettyProjectId && projects.length > 0) state.pettyProjectId = projects[0].id;
 
       container.innerHTML = `
         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
           <div>
-            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Proyek, Kas Masuk &amp; Harian</h2>
-            <p class="text-xs sm:text-sm text-slate-400">Kelola kontrak proyek, termin pembayaran klien, progres fisik &amp; laporan harian.</p>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Proyek, Kas &amp; Pegangan</h2>
+            <p class="text-xs sm:text-sm text-slate-400">Kelola kontrak, laporan harian, termin klien &amp; saldo pegangan asisten pengawas.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <div class="inline-flex p-1 bg-slate-900/90 border border-slate-700/60 rounded-xl">
-              <button id="ptab-list" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'list' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Proyek</button>
-              <button id="ptab-logs" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'logs' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Laporan</button>
-              ${canSeeIncomes ? `<button id="ptab-incomes" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'incomes' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Kas Masuk</button>` : ''}
+            <div class="inline-flex flex-wrap p-1 bg-slate-900/90 border border-slate-700/60 rounded-xl gap-0.5">
+              <button id="ptab-list" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'list' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Proyek</button>
+              <button id="ptab-logs" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'logs' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Laporan</button>
+              ${canSeeIncomes ? `<button id="ptab-incomes" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'incomes' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Kas Masuk</button>` : ''}
+              <button id="ptab-petty" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold transition ${subTab === 'petty' ? 'keep-white bg-blue-600 text-white shadow' : 'text-slate-400 hover:text-white'}">Pegangan</button>
             </div>
             ${subTab === 'list' && isAdmin() ? `
               <button id="btn-add-project" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Tambah Proyek</button>
@@ -2119,6 +2266,9 @@
             ${subTab === 'incomes' && isAdmin() && state.incomeProjectId ? `
               <button id="btn-add-income" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Catat Termin / Kas Masuk</button>
             ` : ''}
+            ${subTab === 'petty' && canManagePetty && state.pettyProjectId ? `
+              <button id="btn-add-petty" class="btn-amber px-4 py-2 rounded-xl text-xs sm:text-sm transition">+ Isi Saldo Pegangan</button>
+            ` : ''}
           </div>
         </div>
 
@@ -2128,9 +2278,11 @@
       document.getElementById('ptab-list').onclick = () => { state.projectSubTab = 'list'; renderProjects(container); };
       document.getElementById('ptab-logs').onclick = () => { state.projectSubTab = 'logs'; renderProjects(container); };
       document.getElementById('ptab-incomes')?.addEventListener('click', () => { state.projectSubTab = 'incomes'; renderProjects(container); });
+      document.getElementById('ptab-petty').onclick = () => { state.projectSubTab = 'petty'; renderProjects(container); };
       document.getElementById('btn-add-project')?.addEventListener('click', () => openProjectModal());
       document.getElementById('btn-add-log')?.addEventListener('click', () => openSiteLogModal(state.logProjectId));
       document.getElementById('btn-add-income')?.addEventListener('click', () => openIncomeModal(state.incomeProjectId));
+      document.getElementById('btn-add-petty')?.addEventListener('click', () => openPettyTopupModal(state.pettyProjectId));
 
       const subEl = document.getElementById('projects-sub-content');
 
@@ -2345,6 +2497,202 @@
             };
           });
         }
+      } else if (subTab === 'petty') {
+        const pid = state.pettyProjectId;
+        const proj = projects.find(p => p.id === pid);
+        const allSummaries = pid ? getProjectPettySummaries(pid) : [];
+        const summaries = isAsisten()
+          ? [calcAssistantPettySummary(pid, state.currentUser.uid)]
+          : allSummaries;
+
+        const topupHistory = state.data.petty_cash_topups
+          .filter(t => t.projectId === pid && (!isAsisten() || t.asistenId === state.currentUser.uid))
+          .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || ''));
+
+        const pettyExpenses = state.data.material_actuals
+          .filter(a => a.projectId === pid && a.sumberDana === 'pegangan_asisten' && (!isAsisten() || a.asistenId === state.currentUser.uid))
+          .sort((a, b) => (b.tanggalBeli || '').localeCompare(a.tanggalBeli || ''));
+
+        subEl.innerHTML = `
+          <div class="glass-card rounded-2xl p-4 mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="text-xs text-slate-300">
+              ${isAsisten()
+                ? 'Saldo uang pegangan Anda untuk belanja minor lapangan. Otomatis berkurang saat Anda mencatat nota belanja.'
+                : 'Uang pegangan diambil dari kontrak proyek dan otomatis berkurang saat Asisten Pengawas mencatat nota belanja.'}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="petty-project-select" class="dark-input px-3.5 py-2 rounded-xl text-sm font-semibold max-w-full min-w-0 w-full sm:w-auto">
+                ${projects.length === 0 ? '<option value="">Belum ada proyek</option>' : projects.map(p => `<option value="${p.id}" ${pid === p.id ? 'selected' : ''}>${escapeHtml(p.namaProyek)}</option>`).join('')}
+              </select>
+              ${canManagePetty && pid ? `<button id="btn-exp-petty-csv" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 text-xs font-semibold">Export CSV</button>` : ''}
+            </div>
+          </div>
+
+          ${summaries.length === 0 ? `
+            <div class="glass-card rounded-2xl p-8 text-center text-sm text-slate-400 mb-4">Belum ada Asisten Pengawas yang ditugaskan di proyek ini.</div>
+          ` : `
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-5">
+              ${summaries.map(s => {
+                const badgeCls = s.status === 'minus'
+                  ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
+                  : (s.status === 'menipis' ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30');
+                const badgeTxt = s.status === 'minus' ? 'Habis / Minus' : (s.status === 'menipis' ? 'Menipis' : 'Aman');
+                const valCls = s.sisaSaldo <= 0 ? 'text-rose-400' : (s.status === 'menipis' ? 'text-amber-300' : 'text-emerald-400');
+                const usedPct = s.totalTopup > 0 ? Math.min(100, Math.round((s.totalTerpakai / s.totalTopup) * 100)) : (s.totalTerpakai > 0 ? 100 : 0);
+                const barCls = s.status === 'minus' ? 'bg-rose-500' : (s.status === 'menipis' ? 'bg-amber-400' : 'bg-cyan-400');
+                return `
+                  <div class="glass-card rounded-2xl p-4 sm:p-5 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-sm font-extrabold text-white truncate">${escapeHtml(s.nama)}</div>
+                        <div class="text-[11px] text-slate-400">Asisten Pengawas</div>
+                      </div>
+                      <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${badgeCls}">${badgeTxt}</span>
+                    </div>
+                    <div class="p-3 rounded-xl glass-inner space-y-1.5 text-xs">
+                      <div class="flex justify-between"><span class="text-slate-400">Total Top-Up:</span><b class="text-sky-300 tabular-nums">${formatIDR(s.totalTopup)}</b></div>
+                      <div class="flex justify-between"><span class="text-slate-400">Terpakai (Nota):</span><b class="text-slate-200 tabular-nums">${formatIDR(s.totalTerpakai)}</b></div>
+                      ${s.totalTempo > 0 ? `<div class="flex justify-between"><span class="text-amber-300">Nota Tempo:</span><b class="text-amber-300 tabular-nums">${formatIDR(s.totalTempo)}</b></div>` : ''}
+                      <div class="flex justify-between pt-1.5 border-t border-slate-700/60">
+                        <span class="font-bold text-white">Sisa Saldo:</span>
+                        <b class="text-sm font-extrabold tabular-nums ${valCls}">${formatIDR(s.sisaSaldo)}</b>
+                      </div>
+                    </div>
+                    <div class="space-y-1">
+                      <div class="flex justify-between text-[10px] text-slate-400"><span>Pemakaian</span><span class="tabular-nums">${usedPct}%</span></div>
+                      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div class="h-full ${barCls} rounded-full" style="width:${usedPct}%"></div>
+                      </div>
+                    </div>
+                    ${canManagePetty ? `
+                      <button type="button" data-quick-topup="${s.asistenId}" class="w-full py-2 rounded-xl text-xs font-bold bg-blue-600/20 hover:bg-blue-600/30 border border-blue-400/30 text-sky-300 transition">
+                        + Isi / Tambah Saldo
+                      </button>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          <div class="glass-card rounded-2xl overflow-hidden mb-5">
+            <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Riwayat Pengisian Saldo Pegangan</h3>
+              <span class="text-xs font-bold text-cyan-300">${topupHistory.length} Transaksi</span>
+            </div>
+            ${topupHistory.length === 0 ? `<div class="p-8 text-center text-sm text-slate-400">Belum ada pengisian saldo pegangan untuk proyek ini.</div>` : `
+              <div class="md:hidden p-3.5 space-y-2.5">
+                ${topupHistory.map(t => `
+                  <div class="glass-inner rounded-xl p-3.5 space-y-1.5">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="font-bold text-sm text-white truncate">${escapeHtml(getAssistantName(t.asistenId, t.asistenNama || 'Asisten'))}</div>
+                        <div class="text-[11px] text-slate-400">${escapeHtml(t.tanggal)} &bull; ${escapeHtml(t.metode || 'Tunai')}</div>
+                      </div>
+                      <span class="font-extrabold text-sm text-cyan-300 tabular-nums shrink-0">${formatIDR(t.nominal)}</span>
+                    </div>
+                    <div class="text-xs text-slate-300">${escapeHtml(t.keterangan || '-')}</div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+                      <span>Oleh: ${escapeHtml(t.diberikanOleh || '-')}</span>
+                      ${canManagePetty ? `
+                        <div class="flex gap-3">
+                          <button data-edit-petty="${t.id}" class="text-sky-400 font-semibold">Edit</button>
+                          <button data-del-petty="${t.id}" class="text-rose-400 font-semibold">Hapus</button>
+                        </div>
+                      ` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="hidden md:block overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-slate-900/70 text-[11px] font-bold text-slate-400 uppercase">
+                      <th class="px-4 py-3">Tanggal</th>
+                      <th class="px-4 py-3">Asisten Pengawas</th>
+                      <th class="px-4 py-3">Keterangan</th>
+                      <th class="px-4 py-3">Metode</th>
+                      <th class="px-4 py-3 text-right">Nominal (Rp)</th>
+                      <th class="px-4 py-3">Diberikan Oleh</th>
+                      ${canManagePetty ? '<th class="px-4 py-3 text-right">Aksi</th>' : ''}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/80 text-sm">
+                    ${topupHistory.map(t => `
+                      <tr class="hover:bg-slate-800/40">
+                        <td class="px-4 py-3 whitespace-nowrap text-slate-300">${escapeHtml(t.tanggal)}</td>
+                        <td class="px-4 py-3 font-bold text-white">${escapeHtml(getAssistantName(t.asistenId, t.asistenNama || 'Asisten'))}</td>
+                        <td class="px-4 py-3 text-slate-300">${escapeHtml(t.keterangan || '-')}</td>
+                        <td class="px-4 py-3 text-xs text-slate-300">${escapeHtml(t.metode || 'Tunai')}</td>
+                        <td class="px-4 py-3 text-right font-extrabold text-cyan-300 tabular-nums">${formatIDR(t.nominal)}</td>
+                        <td class="px-4 py-3 text-xs text-slate-400">${escapeHtml(t.diberikanOleh || '-')}</td>
+                        ${canManagePetty ? `
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button data-edit-petty="${t.id}" class="text-xs font-semibold text-sky-400 hover:underline mr-2">Edit</button>
+                            <button data-del-petty="${t.id}" class="text-xs font-semibold text-rose-400 hover:underline">Hapus</button>
+                          </td>
+                        ` : ''}
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-700/60 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">Riwayat Pemakaian (Nota dari Saldo Pegangan)</h3>
+              <span class="text-xs font-bold text-emerald-300">${pettyExpenses.length} Item</span>
+            </div>
+            ${pettyExpenses.length === 0 ? `<div class="p-8 text-center text-sm text-slate-400">Belum ada belanja yang memotong saldo pegangan.</div>` : `
+              <div class="p-3.5 sm:p-4 space-y-2.5">
+                ${pettyExpenses.map(a => `
+                  <div class="glass-inner rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(a.namaBahan)} (${a.qtyBeli} ${escapeHtml(a.satuan || '')})</div>
+                      <div class="text-[11px] text-slate-400">${escapeHtml(a.tanggalBeli)} &bull; ${escapeHtml(a.toko || '-')} &bull; Asisten: ${escapeHtml(getAssistantName(a.asistenId, a.dicatatOleh || '-'))}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                      <span class="px-2 py-0.5 rounded text-[10px] font-bold ${(a.statusBayar || 'Tunai') === 'Tempo' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${escapeHtml(a.statusBayar || 'Tunai')}</span>
+                      <span class="text-sm font-extrabold text-rose-400 tabular-nums">-${formatIDR(a.totalHarga)}</span>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        `;
+
+        document.getElementById('petty-project-select')?.addEventListener('change', (e) => {
+          state.pettyProjectId = e.target.value;
+          renderProjects(container);
+        });
+        document.getElementById('btn-exp-petty-csv')?.addEventListener('click', () => {
+          if (topupHistory.length === 0) { showToast('Belum ada riwayat top-up untuk diexport.', 'error'); return; }
+          const pName = (proj?.namaProyek || 'proyek').replace(/\s+/g, '_');
+          downloadCSV(`Saldo_Pegangan_${pName}.csv`, ['Tanggal', 'Asisten', 'Metode', 'Nominal', 'Keterangan', 'Diberikan Oleh'], topupHistory.map(t => [t.tanggal, getAssistantName(t.asistenId, t.asistenNama || ''), t.metode || 'Tunai', t.nominal, t.keterangan || '', t.diberikanOleh || '']));
+          showToast('Export Saldo Pegangan selesai.');
+        });
+        if (canManagePetty) {
+          subEl.querySelectorAll('[data-quick-topup]').forEach(b => {
+            b.onclick = () => openPettyTopupModal(pid, null, b.dataset.quickTopup);
+          });
+          subEl.querySelectorAll('[data-edit-petty]').forEach(b => {
+            b.onclick = () => {
+              const rec = state.data.petty_cash_topups.find(x => x.id === b.dataset.editPetty);
+              if (rec) openPettyTopupModal(pid, rec);
+            };
+          });
+          subEl.querySelectorAll('[data-del-petty]').forEach(b => {
+            b.onclick = async () => {
+              if (!(await showConfirm('Hapus Pengisian Saldo', 'Yakin ingin menghapus catatan pengisian saldo pegangan ini?'))) return;
+              await dbService.remove('petty_cash_topups', b.dataset.delPetty);
+              showToast('Pengisian saldo dihapus.');
+              renderProjects(container);
+            };
+          });
+        }
       } else {
         // Sub-tab Laporan Harian & Progres (site_logs)
         const pid = state.logProjectId;
@@ -2409,6 +2757,87 @@
           });
         }
       }
+    };
+
+    const openPettyTopupModal = (projectId, existing = null, presetAsistenId = '') => {
+      const assignedAssistants = getProjectAssistants(projectId);
+      const assistantOptions = assignedAssistants.length > 0
+        ? assignedAssistants
+        : state.data.users.filter(u => u.role === 'asisten_pelaksana' && u.status === 'Aktif');
+      const selectedId = existing?.asistenId || presetAsistenId || assistantOptions[0]?.id || '';
+
+      openModal(existing ? 'Edit Saldo Pegangan Asisten' : 'Isi Saldo Pegangan Asisten', `
+        <form id="modal-petty-form" class="space-y-4">
+          <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-400/25 text-xs text-cyan-200">
+            Saldo ini diambil dari uang kontrak proyek dan otomatis berkurang saat asisten mencatat nota belanja lapangan.
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Pemberian</label>
+              <input type="date" id="petty-tgl" required value="${escapeHtml(existing?.tanggal || todayStr())}" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Metode</label>
+              <select id="petty-metode" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm">
+                <option value="Tunai" ${(existing?.metode || 'Tunai') === 'Tunai' ? 'selected' : ''}>Tunai</option>
+                <option value="Transfer Bank" ${existing?.metode === 'Transfer Bank' ? 'selected' : ''}>Transfer Bank</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Asisten Pengawas Penerima</label>
+            ${assistantOptions.length === 0
+              ? `<p class="text-xs text-rose-300 p-2.5 rounded-xl bg-rose-500/10 border border-rose-400/25">Belum ada akun Asisten Pelaksana aktif. Buat dulu di Master Data > Akun.</p>`
+              : `<select id="petty-asisten" required class="dark-input w-full px-3.5 py-2 rounded-xl text-sm">
+                  ${assistantOptions.map(u => `<option value="${u.id}" ${selectedId === u.id ? 'selected' : ''}>${escapeHtml(u.nama)} (@${escapeHtml(u.username)})</option>`).join('')}
+                </select>`}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Nominal Saldo Pegangan (Rp)</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+              <input type="text" inputmode="numeric" id="petty-nom" required value="${existing?.nominal ? formatRupiahDigits(existing.nominal) : ''}" placeholder="2.000.000" class="rupiah-input dark-input w-full pl-10 pr-3.5 py-2 rounded-xl text-sm tabular-nums" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Keterangan</label>
+            <input type="text" id="petty-ket" value="${escapeHtml(existing?.keterangan || '')}" placeholder="Contoh: Uang pegangan belanja minor pekan 2" class="dark-input w-full px-3.5 py-2 rounded-xl text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-petty" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
+            <button type="submit" ${assistantOptions.length === 0 ? 'disabled' : ''} class="btn-amber px-5 py-2 rounded-xl text-sm disabled:opacity-50">Simpan Saldo</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('cancel-petty').onclick = closeModal;
+      document.getElementById('modal-petty-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const asistenEl = document.getElementById('petty-asisten');
+        if (!asistenEl) return;
+        const nominal = parseRupiahInput(document.getElementById('petty-nom').value);
+        if (nominal <= 0) { showToast('Nominal saldo pegangan harus lebih dari Rp 0.', 'error'); return; }
+        const asistenId = asistenEl.value;
+        const asistenNama = getAssistantName(asistenId, 'Asisten');
+        const payload = {
+          projectId,
+          asistenId,
+          asistenNama,
+          tanggal: document.getElementById('petty-tgl').value,
+          metode: document.getElementById('petty-metode').value,
+          nominal,
+          keterangan: document.getElementById('petty-ket').value.trim() || 'Pengisian saldo pegangan',
+          diberikanOleh: state.currentUser.nama
+        };
+        if (existing) {
+          await dbService.update('petty_cash_topups', existing.id, payload);
+          showToast('Saldo pegangan diperbarui.');
+        } else {
+          await dbService.add('petty_cash_topups', payload);
+          showToast(`Saldo pegangan ${formatIDR(nominal)} ditambahkan untuk ${asistenNama}.`);
+        }
+        closeModal();
+        renderCurrentPage();
+      };
     };
 
     const openIncomeModal = (projectId, existing = null) => {
@@ -2690,6 +3119,29 @@
           </div>
         </div>
 
+        ${isAsisten() && pid ? (() => {
+          const myPetty = calcAssistantPettySummary(pid, state.currentUser.uid);
+          const badgeCls = myPetty.status === 'minus'
+            ? 'bg-rose-500/20 text-rose-300 border border-rose-400/30'
+            : (myPetty.status === 'menipis' ? 'bg-amber-500/20 text-amber-300 border border-amber-400/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30');
+          const badgeTxt = myPetty.status === 'minus' ? 'Habis / Minus' : (myPetty.status === 'menipis' ? 'Menipis' : 'Aman');
+          return `
+            <div class="glass-card rounded-2xl p-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-cyan-400/30">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-cyan-300">Saldo Pegangan Belanja Minor Anda</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${badgeTxt}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">Top-Up: ${formatIDR(myPetty.totalTopup)} &bull; Terpakai: ${formatIDR(myPetty.totalTerpakai)}</p>
+              </div>
+              <div class="text-left sm:text-right">
+                <div class="text-[10px] text-slate-400">Sisa Saldo</div>
+                <div class="text-lg font-extrabold tabular-nums ${myPetty.sisaSaldo <= 0 ? 'text-rose-400' : (myPetty.status === 'menipis' ? 'text-amber-300' : 'text-emerald-400')}">${formatIDR(myPetty.sisaSaldo)}</div>
+              </div>
+            </div>
+          `;
+        })() : ''}
+
         ${isAdmin() && pid ? `
           <div class="glass-card rounded-2xl p-3.5 mb-5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
@@ -2883,7 +3335,8 @@
                     </div>
                     <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs text-slate-300">
                       <span>${a.qtyBeli} ${escapeHtml(a.satuan || '')} &times; ${formatIDR(a.hargaSatuan)}</span>
-                      <div class="flex items-center gap-1.5">
+                      <div class="flex flex-wrap items-center gap-1.5">
+                        ${a.sumberDana === 'pegangan_asisten' ? `<span class="px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold">Pegangan: ${escapeHtml(getAssistantName(a.asistenId, a.dicatatOleh || 'Asisten'))}</span>` : ''}
                         ${stBadge}
                         <span class="px-2 py-0.5 rounded bg-slate-800 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
                       </div>
@@ -2931,7 +3384,10 @@
                         </td>
                         <td class="px-4 py-3">
                           <div class="font-bold text-white">${escapeHtml(a.namaBahan)}</div>
-                          <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
+                          <div class="flex flex-wrap items-center gap-1 mt-0.5">
+                            <span class="inline-block px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-semibold">${escapeHtml(a.kategori || 'Umum')}</span>
+                            ${a.sumberDana === 'pegangan_asisten' ? `<span class="inline-block px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 text-[10px] font-semibold">Pegangan: ${escapeHtml(getAssistantName(a.asistenId, a.dicatatOleh || 'Asisten'))}</span>` : ''}
+                          </div>
                         </td>
                         <td class="px-4 py-3 text-right whitespace-nowrap tabular-nums">
                           <div class="font-semibold text-sky-300">${a.qtyBeli} ${escapeHtml(a.satuan || '')}</div>
@@ -3141,6 +3597,21 @@
               <input type="date" id="eact-jt" value="${escapeHtml(existing.jatuhTempo || '')}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
             </div>
           </div>
+          ${!isAsisten() ? (() => {
+            const asstList = getProjectAssistants(existing.projectId);
+            const curVal = existing.sumberDana === 'pegangan_asisten' && existing.asistenId ? `pegangan:${existing.asistenId}` : 'kas_proyek';
+            return `
+              <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Sumber Dana</label>
+                <select id="eact-sumber" class="dark-input w-full px-3 py-2 rounded-xl text-sm">
+                  <option value="kas_proyek" ${curVal === 'kas_proyek' ? 'selected' : ''}>Kas Proyek / Kantor</option>
+                  ${asstList.map(u => `<option value="pegangan:${u.id}" ${curVal === `pegangan:${u.id}` ? 'selected' : ''}>Saldo Pegangan: ${escapeHtml(u.nama)}</option>`).join('')}
+                  ${existing.sumberDana === 'pegangan_asisten' && existing.asistenId && !asstList.some(u => u.id === existing.asistenId)
+                    ? `<option value="pegangan:${existing.asistenId}" selected>Saldo Pegangan: ${escapeHtml(getAssistantName(existing.asistenId, existing.dicatatOleh || 'Asisten'))}</option>` : ''}
+                </select>
+              </div>
+            `;
+          })() : ''}
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" id="cancel-eact" class="px-4 py-2 rounded-xl text-sm font-semibold text-slate-300 bg-slate-800">Batal</button>
             <button type="submit" class="btn-amber px-5 py-2 rounded-xl text-sm">Update Belanja</button>
@@ -3153,6 +3624,18 @@
         const qty = Number(document.getElementById('eact-qty').value) || 0;
         const harga = parseRupiahInput(document.getElementById('eact-harga').value);
         const statusBayar = document.getElementById('eact-status').value;
+        const sumberEl = document.getElementById('eact-sumber');
+        let sumberDana = existing.sumberDana || 'kas_proyek';
+        let asistenId = existing.asistenId || '';
+        if (sumberEl) {
+          if (sumberEl.value.startsWith('pegangan:')) {
+            sumberDana = 'pegangan_asisten';
+            asistenId = sumberEl.value.slice('pegangan:'.length);
+          } else {
+            sumberDana = 'kas_proyek';
+            asistenId = '';
+          }
+        }
         await dbService.update('material_actuals', existing.id, {
           tanggalBeli: document.getElementById('eact-tgl').value,
           toko: document.getElementById('eact-toko').value.trim(),
@@ -3163,7 +3646,9 @@
           hargaSatuan: harga,
           totalHarga: qty * harga,
           statusBayar,
-          jatuhTempo: statusBayar === 'Tempo' ? document.getElementById('eact-jt').value : ''
+          jatuhTempo: statusBayar === 'Tempo' ? document.getElementById('eact-jt').value : '',
+          sumberDana,
+          asistenId
         });
         showToast('Belanja aktual diperbarui.');
         closeModal();
@@ -3173,9 +3658,17 @@
 
     const openMultiActualModal = (projectId, plans) => {
       const datalistOpts = plans.map(p => `<option value="${escapeHtml(p.namaBahan)}"></option>`).join('');
+      const projectAssistants = getProjectAssistants(projectId);
+      const myPetty = isAsisten() ? calcAssistantPettySummary(projectId, state.currentUser.uid) : null;
       openModal('Catat Belanja Bahan Sekaligus (Per Nota)', `
         <datalist id="plan-suggestions">${datalistOpts}</datalist>
         <form id="modal-multi-act-form" class="space-y-4">
+          ${myPetty ? `
+            <div class="p-3 rounded-xl bg-cyan-500/10 border border-cyan-400/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span class="text-cyan-200">Otomatis memotong <b>Saldo Pegangan Anda</b> (Saat ini: <b class="tabular-nums">${formatIDR(myPetty.sisaSaldo)}</b>)</span>
+              <span id="nota-petty-est" class="font-extrabold text-emerald-300 tabular-nums">Estimasi Sisa: ${formatIDR(myPetty.sisaSaldo)}</span>
+            </div>
+          ` : ''}
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25">
             <div>
               <label class="block text-xs font-bold text-emerald-300 mb-1">Tanggal Beli (Wajib)</label>
@@ -3196,6 +3689,15 @@
               <label class="block text-xs font-bold text-amber-300 mb-1">Jatuh Tempo</label>
               <input type="date" id="nota-jt" value="${todayStr()}" class="dark-input w-full px-3 py-2 rounded-xl text-sm" />
             </div>
+            ${!isAsisten() ? `
+              <div class="sm:col-span-4">
+                <label class="block text-xs font-bold text-cyan-300 mb-1">Sumber Dana Pembelian</label>
+                <select id="nota-sumber" class="dark-input w-full px-3 py-2 rounded-xl text-sm">
+                  <option value="kas_proyek">Kas Proyek / Kantor (Tidak Memotong Pegangan Asisten)</option>
+                  ${projectAssistants.map(u => `<option value="pegangan:${u.id}">Saldo Pegangan Asisten: ${escapeHtml(u.nama)}</option>`).join('')}
+                </select>
+              </div>
+            ` : ''}
           </div>
 
           <div>
@@ -3232,6 +3734,13 @@
           grand += tot;
         });
         grandTotalEl.textContent = formatIDR(grand);
+        const estEl = document.getElementById('nota-petty-est');
+        if (estEl && myPetty) {
+          const isTempo = document.getElementById('nota-status')?.value === 'Tempo';
+          const est = isTempo ? myPetty.sisaSaldo : (myPetty.sisaSaldo - grand);
+          estEl.textContent = `Estimasi Sisa: ${formatIDR(est)}`;
+          estEl.className = `font-extrabold tabular-nums ${est <= 0 ? 'text-rose-400' : (est <= 500000 ? 'text-amber-300' : 'text-emerald-300')}`;
+        }
       };
 
       const addRow = () => {
@@ -3294,6 +3803,7 @@
       document.getElementById('cancel-multi-act').onclick = closeModal;
       document.getElementById('nota-status').addEventListener('change', (e) => {
         document.getElementById('nota-jt-wrap').classList.toggle('hidden', e.target.value !== 'Tempo');
+        recalcTotals();
       });
 
       document.getElementById('modal-multi-act-form').onsubmit = async (e) => {
@@ -3302,6 +3812,18 @@
         const toko = document.getElementById('nota-toko').value.trim();
         const statusBayar = document.getElementById('nota-status').value;
         const jatuhTempo = statusBayar === 'Tempo' ? document.getElementById('nota-jt').value : '';
+        let sumberDana = 'kas_proyek';
+        let asistenId = '';
+        if (isAsisten()) {
+          sumberDana = 'pegangan_asisten';
+          asistenId = state.currentUser.uid;
+        } else {
+          const sEl = document.getElementById('nota-sumber');
+          if (sEl && sEl.value.startsWith('pegangan:')) {
+            sumberDana = 'pegangan_asisten';
+            asistenId = sEl.value.slice('pegangan:'.length);
+          }
+        }
         const rows = Array.from(rowsContainer.querySelectorAll('.nota-item-row'));
         const btn = document.getElementById('btn-save-multi-act');
         btn.disabled = true; btn.textContent = 'Menyimpan...';
@@ -3322,10 +3844,20 @@
               totalHarga: qty * harga,
               statusBayar,
               jatuhTempo,
+              sumberDana,
+              asistenId,
               dicatatOleh: state.currentUser.nama
             });
           }
           showToast(`${rows.length} item belanja berhasil dicatat.`);
+          if (sumberDana === 'pegangan_asisten' && asistenId) {
+            const updatedPetty = calcAssistantPettySummary(projectId, asistenId);
+            if (updatedPetty.status === 'minus') {
+              showToast(`Peringatan: Saldo pegangan ${updatedPetty.nama} habis/minus (${formatIDR(updatedPetty.sisaSaldo)}). Segera top-up!`, 'error');
+            } else if (updatedPetty.status === 'menipis') {
+              showToast(`Info: Saldo pegangan ${updatedPetty.nama} menipis (${formatIDR(updatedPetty.sisaSaldo)}).`, 'info');
+            }
+          }
           closeModal();
           renderCurrentPage();
         } catch (err) {
